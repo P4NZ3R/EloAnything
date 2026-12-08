@@ -1,6 +1,6 @@
 import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { api } from './lib/api';
-import { CATEGORIES, DEFAULT_CATEGORY, findCategory } from './lib/categories';
+import { DEFAULT_CATEGORY, findCategory, rootOf, subcategoriesOf, topCategories } from './lib/categories';
 import { AccountPage } from './pages/AccountPage';
 import { RankingPage } from './pages/RankingPage';
 import { VotePage } from './pages/VotePage';
@@ -8,7 +8,10 @@ import { VotePage } from './pages/VotePage';
 export function App() {
   const { pathname } = useLocation();
   const [, page, pathSlug] = pathname.split('/');
-  const slug = findCategory(pathSlug)?.slug ?? DEFAULT_CATEGORY.slug;
+  const current = findCategory(pathSlug) ?? DEFAULT_CATEGORY;
+  const slug = current.slug;
+  const root = rootOf(current);
+  const subs = subcategoriesOf(root.slug);
   const showTabs = page === 'vote' || page === 'ranking';
 
   return (
@@ -25,13 +28,27 @@ export function App() {
       </header>
 
       {showTabs && (
-        <nav className="categories" aria-label="Categories">
-          {CATEGORIES.map((c) => (
-            <NavLink key={c.slug} to={`/${page}/${c.slug}`}>
-              {c.name}
-            </NavLink>
-          ))}
-        </nav>
+        <>
+          <nav className="categories" aria-label="Categories">
+            {topCategories().map((c) => (
+              <NavLink key={c.slug} to={`/${page}/${c.slug}`} className={c.slug === root.slug ? 'active' : undefined}>
+                {c.name}
+              </NavLink>
+            ))}
+          </nav>
+          {subs.length > 0 && (
+            <nav className="categories categories--sub" aria-label={`${root.name} subcategories`}>
+              <NavLink to={`/${page}/${root.slug}`} end>
+                All {root.name}
+              </NavLink>
+              {subs.map((c) => (
+                <NavLink key={c.slug} to={`/${page}/${c.slug}`}>
+                  {c.name}
+                </NavLink>
+              ))}
+            </nav>
+          )}
+        </>
       )}
 
       {api.mode === 'mock' && (

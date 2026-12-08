@@ -65,7 +65,7 @@ const norm = normalizeTitle;
 
 /** Kind of work from a Wikipedia short description ("2010 film by ...", "American television series"). */
 export function kindFromDescription(desc = '') {
-  if (/television film|\btv film/i.test(desc)) return 'film';
+  if (/television film|\btv film|anime film|animated film/i.test(desc)) return 'film';
   if (/film series|franchise|trilogy|series of films/i.test(desc)) return 'franchise';
   if (/television|\btv\b|miniseries|sitcom|anime|web series|streaming/i.test(desc)) return 'series';
   if (/soundtrack|album|\bsong\b|manga|comic|novel|\bbook\b|video game|character|episode|season/i.test(desc)) return null;

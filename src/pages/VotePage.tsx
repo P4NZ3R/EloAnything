@@ -77,12 +77,6 @@ export function VotePage() {
     [matchup, canAct, advance],
   );
 
-  const skip = useCallback(() => {
-    if (!canAct) return;
-    setBusy(true);
-    void advance();
-  }, [canAct, advance]);
-
   const notSeen = useCallback(
     async (itemId: string) => {
       if (!canAct) return;
@@ -102,14 +96,10 @@ export function VotePage() {
       if (!matchup || e.target instanceof HTMLInputElement) return;
       if (e.key === 'ArrowLeft' || e.key === '1') void pick(matchup.items[0].id);
       else if (e.key === 'ArrowRight' || e.key === '2') void pick(matchup.items[1].id);
-      else if (e.key === 'ArrowDown' || e.key === ' ') {
-        e.preventDefault();
-        skip();
-      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [matchup, pick, skip]);
+  }, [matchup, pick]);
 
   if (!category) return <Navigate to="/" replace />;
 
@@ -157,15 +147,11 @@ export function VotePage() {
         !error && <div className="duel duel--loading" aria-busy="true" />
       )}
 
-      <button type="button" className="skip" disabled={!canAct} onClick={skip}>
-        Skip this pair
-      </button>
-
       <p className="vote__footer">
         <span>
           {votes} vote{votes === 1 ? '' : 's'} this session
         </span>
-        <span className="hint">← → vote · ↓ skip</span>
+        <span className="hint">← → vote</span>
         <Link to={`/ranking/${category.slug}`}>See the ranking →</Link>
       </p>
     </section>

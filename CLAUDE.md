@@ -6,7 +6,8 @@ Every item has an ELO score; the first category is **films**, more subjects come
 ## Stack
 
 - **Frontend:** React + Vite + TypeScript (SPA), `react-router-dom`. Must work on desktop and mobile.
-- **Database:** Supabase (Postgres). Schema lives in `supabase/migrations/*.sql`.
+- **Database:** Supabase (Postgres). Schema lives in the separate **EloAnythingServer** repo
+  (cloned at `Server/EloAnythingServer`, git-ignored here): `supabase/migrations/<timestamp>_<name>.sql`.
 - **Hosting:** Netlify (static build of `dist/`, SPA redirect in `netlify.toml`).
 - **Item import:** a curated title list (`data/titles.csv`) matched to Wikipedia/Wikidata with posters, via
   `scripts/import-list.mjs`; `scripts/import-films.mjs` can also pull the most widespread films from Wikidata.
@@ -24,7 +25,10 @@ Every item has an ELO score; the first category is **films**, more subjects come
 Without `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` the app runs in **mock mode**
 (`src/lib/mockApi.ts`, items from `src/data/seed.json`, votes in localStorage) so the UI can be developed offline.
 
-Categories: `films` and `series` (`src/lib/categories.ts` + `public.categories`). To add items, append rows to
+Categories: `films` and `series` (`src/lib/categories.ts` + `public.categories`). Categories can be nested
+(`parent` in TS, `parent_id` in SQL): every category, top-level or sub, is a **separate voting pool** with its own
+scores and ranking. The UI shows top-level tabs and, when the selected one has children, a row of subcategory tabs.
+To add items, append rows to
 `data/titles.csv` and rerun `npm run import:list` (existing demo votes are kept; new items start at 1000).
 
 ## ELO rules (do not break these)
@@ -56,7 +60,7 @@ Ties share rank (and tier). Items with 0 matches have no tier ("Not ranked yet")
 
 - Every visitor gets a Supabase **anonymous (guest) session** automatically; they can attach an email
   (`updateUser`) to keep it, or log in elsewhere with a magic link. RPCs require a session.
-- "Not seen" on a film stores it in `user_unseen` (RLS: own rows only); "Skip this pair" stores nothing.
+- "Not seen" on an item stores it in `user_unseen` (RLS: own rows only). There is no "skip this pair" option: the user must pick one or mark an item as not seen.
 
 ## Images
 
@@ -69,7 +73,8 @@ Posters come from **Wikipedia's REST API** (lead image of the film article), fil
 - Secrets live in `.env` (git-ignored). Only `VITE_*` vars reach the browser; never expose the
   service-role key to the frontend.
 - Keep the Wikidata/Wikipedia attribution visible in the footer.
-- New schema changes = a new numbered migration file, never edit an applied one.
+- New schema changes = a new migration file in the server repo with a later timestamp; never edit an applied one.
+  SQL changes that mirror TS logic (ELO, matchmaking, tiers) must land in both repos.
 
 ## Git
 

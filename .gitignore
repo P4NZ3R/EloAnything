@@ -6,3 +6,4 @@ dist
 .netlify
 *.log
 *.tsbuildinfo
+Server/

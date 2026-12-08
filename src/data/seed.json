@@ -61,12 +61,6 @@
       "image_url": "https://upload.wikimedia.org/wikipedia/en/7/78/Puss_in_Boots_The_Last_Wish_poster.jpg"
     },
     {
-      "external_id": "Q1151814",
-      "title": "The End of Evangelion",
-      "subtitle": "1997",
-      "image_url": "https://upload.wikimedia.org/wikipedia/en/9/9e/Eoeposter.JPG"
-    },
-    {
       "external_id": "Q61741521",
       "title": "El Camino: A Breaking Bad Movie",
       "subtitle": "2019",
@@ -157,10 +151,10 @@
       "image_url": "https://upload.wikimedia.org/wikipedia/en/6/68/Seven_%28movie%29_poster.jpg"
     },
     {
-      "external_id": "Q115789958",
-      "title": "Gladiator II",
-      "subtitle": "2024",
-      "image_url": "https://upload.wikimedia.org/wikipedia/en/0/04/Gladiator_II_%282024%29_poster.jpg"
+      "external_id": "Q128518",
+      "title": "Gladiator",
+      "subtitle": "2000",
+      "image_url": "https://upload.wikimedia.org/wikipedia/en/f/fb/Gladiator_%282000_film_poster%29.png"
     },
     {
       "external_id": "Q44578",
@@ -525,7 +519,7 @@
     {
       "external_id": "Q182218",
       "title": "The Avengers",
-      "subtitle": "2011",
+      "subtitle": "2012",
       "image_url": "https://upload.wikimedia.org/wikipedia/en/8/8a/The_Avengers_%282012_film%29_poster.jpg"
     },
     {
@@ -541,10 +535,10 @@
       "image_url": "https://upload.wikimedia.org/wikipedia/en/0/0d/Avengers_Endgame_poster.jpg"
     },
     {
-      "external_id": "Q205028",
-      "title": "Iron Man 2",
-      "subtitle": "2010",
-      "image_url": "https://upload.wikimedia.org/wikipedia/en/e/ed/Iron_Man_2_poster.jpg"
+      "external_id": "Q192724",
+      "title": "Iron Man",
+      "subtitle": "2008",
+      "image_url": "https://upload.wikimedia.org/wikipedia/en/0/02/Iron_Man_%282008_film%29_poster.jpg"
     },
     {
       "external_id": "Q5887360",
@@ -755,6 +749,12 @@
       "title": "Home Alone",
       "subtitle": "1990",
       "image_url": "https://upload.wikimedia.org/wikipedia/en/7/76/Home_alone_poster.jpg"
+    },
+    {
+      "external_id": "Q1151814",
+      "title": "The End of Evangelion",
+      "subtitle": "1997",
+      "image_url": "https://upload.wikimedia.org/wikipedia/en/9/9e/Eoeposter.JPG"
     }
   ],
   "series": [
@@ -768,13 +768,13 @@
       "external_id": "Q558112",
       "title": "Black Mirror",
       "subtitle": "2011",
-      "image_url": null
+      "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/aa/Black_Mirror_%28British_TV_series%29_logo.svg/500px-Black_Mirror_%28British_TV_series%29_logo.svg.png"
     },
     {
       "external_id": "Q18844729",
       "title": "Mr. Robot",
       "subtitle": "2015",
-      "image_url": null
+      "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4b/Mr._Robot_Logo.svg/500px-Mr._Robot_Logo.svg.png"
     },
     {
       "external_id": "Q662",
@@ -783,40 +783,34 @@
       "image_url": "https://upload.wikimedia.org/wikipedia/en/7/72/Evangelion_retouched.png"
     },
     {
-      "external_id": "Q26186385",
-      "title": "Talking Tom & Friends",
-      "subtitle": "2014",
-      "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cb/Talking_Tom_%26_Friends_logo.svg/500px-Talking_Tom_%26_Friends_logo.svg.png"
-    },
-    {
       "external_id": "Q48741246",
       "title": "Chernobyl",
       "subtitle": "2019",
       "image_url": "https://upload.wikimedia.org/wikipedia/en/a/a7/Chernobyl_2019_Miniseries.jpg"
     },
     {
-      "external_id": "Q59387732",
-      "title": "Swamp Thing",
-      "subtitle": "2019",
-      "image_url": "https://upload.wikimedia.org/wikipedia/en/6/65/Swamp_Thing_2019_TV_series.webp"
+      "external_id": "Q85518571",
+      "title": "Arcane",
+      "subtitle": "2021",
+      "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f2/Arcane_Title_Text.png/500px-Arcane_Title_Text.png"
     },
     {
       "external_id": "Q87131973",
       "title": "The Last of Us",
       "subtitle": "2023",
-      "image_url": null
+      "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/47/The_Last_of_Us_logo.svg/500px-The_Last_of_Us_logo.svg.png"
     },
     {
       "external_id": "Q22126305",
       "title": "Attack on Titan",
       "subtitle": "2013",
-      "image_url": null
+      "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7b/Attack_on_Titan_logo.svg/500px-Attack_on_Titan_logo.svg.png"
     },
     {
       "external_id": "Q28443710",
       "title": "Dark",
       "subtitle": "2017",
-      "image_url": null
+      "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f0/Dark_TV_Series_Logo.svg/500px-Dark_TV_Series_Logo.svg.png"
     },
     {
       "external_id": "Q1079",
@@ -828,7 +822,7 @@
       "external_id": "Q101096725",
       "title": "Severance",
       "subtitle": "2022",
-      "image_url": null
+      "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/11/Severance_logo.svg/500px-Severance_logo.svg.png"
     },
     {
       "external_id": "Q14925221",
@@ -858,13 +852,13 @@
       "external_id": "Q23572",
       "title": "Game of Thrones",
       "subtitle": "2011",
-      "image_url": null
+      "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e2/Game_of_thrones_HBO_logo.png/500px-Game_of_thrones_HBO_logo.png"
     },
     {
       "external_id": "Q23628",
       "title": "The Sopranos",
       "subtitle": "1999",
-      "image_url": null
+      "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/37/The_Sopranos_promotional_logo.svg/500px-The_Sopranos_promotional_logo.svg.png"
     },
     {
       "external_id": "Q478360",
@@ -876,13 +870,13 @@
       "external_id": "Q79784",
       "title": "Friends",
       "subtitle": "1994",
-      "image_url": null
+      "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bc/Friends_logo.svg/500px-Friends_logo.svg.png"
     },
     {
       "external_id": "Q23831",
       "title": "The Office",
       "subtitle": "2005",
-      "image_url": null
+      "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/80/The_Office_US_logo.svg/500px-The_Office_US_logo.svg.png"
     },
     {
       "external_id": "Q23733",
@@ -906,19 +900,19 @@
       "external_id": "Q17572811",
       "title": "Westworld",
       "subtitle": "2016",
-      "image_url": null
+      "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/ba/WestworldLogo.png/500px-WestworldLogo.png"
     },
     {
       "external_id": "Q56876444",
       "title": "The Mandalorian",
       "subtitle": "2019",
-      "image_url": null
+      "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/96/The_Mandalorian.svg/500px-The_Mandalorian.svg.png"
     },
     {
-      "external_id": "Q63438775",
-      "title": "Ghosts",
+      "external_id": "Q48796994",
+      "title": "The Boys",
       "subtitle": "2019",
-      "image_url": null
+      "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/The_Boys_TV_series_logo.svg/500px-The_Boys_TV_series_logo.svg.png"
     },
     {
       "external_id": "Q72930269",
@@ -939,16 +933,16 @@
       "image_url": "https://upload.wikimedia.org/wikipedia/en/e/e8/Peaky_Blinders_titlecard.jpg"
     },
     {
-      "external_id": "Q55657276",
-      "title": "Narcos: Mexico",
-      "subtitle": "2018",
-      "image_url": "https://upload.wikimedia.org/wikipedia/en/4/42/Narcos%2C_Mexico_-_Title_card.png"
+      "external_id": "Q20642206",
+      "title": "Narcos",
+      "subtitle": "2015",
+      "image_url": "https://upload.wikimedia.org/wikipedia/en/0/0a/Narcos_title_card.jpg"
     },
     {
       "external_id": "Q29647346",
       "title": "Money Heist",
       "subtitle": "2017",
-      "image_url": null
+      "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/03/Casadepapelwordmark.svg/500px-Casadepapelwordmark.svg.png"
     },
     {
       "external_id": "Q20707362",
@@ -957,16 +951,16 @@
       "image_url": "https://upload.wikimedia.org/wikipedia/en/1/18/The_Crown_Title_Card.jpg"
     },
     {
-      "external_id": "Q16552958",
-      "title": "Fargo, season 1",
+      "external_id": "Q15931555",
+      "title": "Fargo",
       "subtitle": "2014",
-      "image_url": "https://upload.wikimedia.org/wikipedia/en/2/2d/Fargoseason1promo.jpg"
+      "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5a/Fargo_%28TV_logo%29.svg/500px-Fargo_%28TV_logo%29.svg.png"
     },
     {
       "external_id": "Q2085",
       "title": "Twin Peaks",
       "subtitle": "1990",
-      "image_url": null
+      "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/15/Twin_Peaks_title.svg/500px-Twin_Peaks_title.svg.png"
     },
     {
       "external_id": "Q23567",
@@ -978,18 +972,18 @@
       "external_id": "Q80044",
       "title": "Prison Break",
       "subtitle": "2005",
-      "image_url": null
+      "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9a/Prison_Break_logo.svg/500px-Prison_Break_logo.svg.png"
     },
     {
       "external_id": "Q23558",
       "title": "House M.D.",
       "subtitle": "2004",
-      "image_url": null
+      "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e5/House_logo.svg/500px-House_logo.svg.png"
     },
     {
       "external_id": "Q23577",
       "title": "Dexter",
-      "subtitle": "2007",
+      "subtitle": "2006",
       "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bd/Dexter_Logo.svg/500px-Dexter_Logo.svg.png"
     },
     {
@@ -1032,12 +1026,12 @@
       "external_id": "Q15659308",
       "title": "Rick and Morty",
       "subtitle": "2013",
-      "image_url": null
+      "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b1/Rick_and_Morty.svg/500px-Rick_and_Morty.svg.png"
     },
     {
       "external_id": "Q17733404",
       "title": "BoJack Horseman",
-      "subtitle": "2017",
+      "subtitle": "2014",
       "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cc/BoJack_Horseman_Logo.svg/500px-BoJack_Horseman_Logo.svg.png"
     },
     {
@@ -1053,28 +1047,28 @@
       "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/aa/Family_Guy_Logo.svg/500px-Family_Guy_Logo.svg.png"
     },
     {
-      "external_id": "Q260300",
-      "title": "list of Avatar: The Last Airbender episodes",
-      "subtitle": null,
+      "external_id": "Q11572",
+      "title": "Avatar: The Last Airbender",
+      "subtitle": "2005",
       "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a9/Avatar_The_Last_Airbender_logo.svg/500px-Avatar_The_Last_Airbender_logo.svg.png"
     },
     {
       "external_id": "Q718624",
       "title": "Death Note",
       "subtitle": "2006",
-      "image_url": null
+      "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/47/Death_Note_logo.svg/250px-Death_Note_logo.svg.png"
     },
     {
       "external_id": "Q437808",
       "title": "Fullmetal Alchemist: Brotherhood",
       "subtitle": "2009",
-      "image_url": null
+      "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f1/Fullmetal_Alchemist_Brotherhood_logo.svg/500px-Fullmetal_Alchemist_Brotherhood_logo.svg.png"
     },
     {
-      "external_id": "Q109526557",
+      "external_id": "Q710324",
       "title": "One Piece",
-      "subtitle": "2023",
-      "image_url": null
+      "subtitle": "1999",
+      "image_url": "https://thumb.wikimedia.org/wikipedia/en/thumb/1/13/One_Piece_Anime_Logo_International.png/500px-One_Piece_Anime_Logo_International.png"
     },
     {
       "external_id": "Q25929253",
@@ -1083,10 +1077,10 @@
       "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/15/Logo_Naruto_Shipp%C5%ABden.svg/500px-Logo_Naruto_Shipp%C5%ABden.svg.png"
     },
     {
-      "external_id": "Q19839121",
-      "title": "Dragon Ball Super",
-      "subtitle": "2015",
-      "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/22/Dragon_Ball_Super.png/500px-Dragon_Ball_Super.png"
+      "external_id": "Q477916",
+      "title": "Dragon Ball Z",
+      "subtitle": "1989",
+      "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0b/Dragon_Ball_Z_logo.svg/500px-Dragon_Ball_Z_logo.svg.png"
     },
     {
       "external_id": "Q101244908",
@@ -1133,13 +1127,13 @@
     {
       "external_id": "Q232737",
       "title": "The Walking Dead",
-      "subtitle": "2003",
-      "image_url": null
+      "subtitle": "2010",
+      "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ef/The_Walking_Dead_2010_logo.svg/500px-The_Walking_Dead_2010_logo.svg.png"
     },
     {
       "external_id": "Q34316",
       "title": "Doctor Who",
-      "subtitle": "1963",
+      "subtitle": "2005",
       "image_url": "https://upload.wikimedia.org/wikipedia/en/d/d1/Doctor_Who_title_card.png"
     },
     {
@@ -1182,13 +1176,13 @@
       "external_id": "Q218035",
       "title": "Parks and Recreation",
       "subtitle": "2009",
-      "image_url": null
+      "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d1/Parks_and_Recreation_%28Universal_Television%29.svg/250px-Parks_and_Recreation_%28Universal_Television%29.svg.png"
     },
     {
       "external_id": "Q728553",
       "title": "Community",
       "subtitle": "2009",
-      "image_url": null
+      "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ec/Community_2009_logo.svg/500px-Community_2009_logo.svg.png"
     },
     {
       "external_id": "Q11598",
@@ -1200,13 +1194,13 @@
       "external_id": "Q16756",
       "title": "Modern Family",
       "subtitle": "2009",
-      "image_url": null
+      "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/77/Modern_Family_Title.svg/250px-Modern_Family_Title.svg.png"
     },
     {
       "external_id": "Q438406",
       "title": "Grey's Anatomy",
       "subtitle": "2005",
-      "image_url": null
+      "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fb/Grey%27s_Anatomy_Logo.svg/250px-Grey%27s_Anatomy_Logo.svg.png"
     },
     {
       "external_id": "Q25207350",
@@ -1215,16 +1209,16 @@
       "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fe/The_Handmaid%27s_Tale_intertitle.png/500px-The_Handmaid%27s_Tale_intertitle.png"
     },
     {
-      "external_id": "Q12403564",
+      "external_id": "Q56275505",
       "title": "Euphoria",
-      "subtitle": "2012",
-      "image_url": "https://upload.wikimedia.org/wikipedia/en/3/3a/Euphoria_%28Israeli_TV_series%29_intertitle.png"
+      "subtitle": "2019",
+      "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b8/Euphoria_promotional_logo.svg/500px-Euphoria_promotional_logo.svg.png"
     },
     {
       "external_id": "Q105553568",
       "title": "Wednesday",
       "subtitle": "2022",
-      "image_url": null
+      "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dc/Wednesday_%28Netflix_TV_series%29_logo.svg/500px-Wednesday_%28Netflix_TV_series%29_logo.svg.png"
     },
     {
       "external_id": "Q85808226",
@@ -1236,13 +1230,13 @@
       "external_id": "Q25340152",
       "title": "Mindhunter",
       "subtitle": "2017",
-      "image_url": null
+      "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/30/Mindhunter_Logo.svg/500px-Mindhunter_Logo.svg.png"
     },
     {
       "external_id": "Q25205293",
       "title": "Ozark",
       "subtitle": "2017",
-      "image_url": null
+      "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/73/Ozark_TV_series_logo.svg/250px-Ozark_TV_series_logo.svg.png"
     },
     {
       "external_id": "Q56276181",
@@ -1284,7 +1278,7 @@
       "external_id": "Q55614601",
       "title": "Invincible",
       "subtitle": "2021",
-      "image_url": null
+      "image_url": "https://thumb.wikimedia.org/wikipedia/en/thumb/7/79/Invincible_title_card.png/500px-Invincible_title_card.png"
     },
     {
       "external_id": "Q96677963",
