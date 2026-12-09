@@ -2,7 +2,18 @@ import { createClient } from '@supabase/supabase-js';
 import type { Api, DailySet, Group, ItemInfo, ItemPage, ItemRequestResult, Matchup, RankedItem, Streak, VoteResult } from './types';
 import { announceMerge } from './events';
 
+/** A failed email link lands with #error_description=... in the URL: keep it to show on the Account page. */
+function readLinkError(): string | null {
+  const hash = new URLSearchParams(window.location.hash.slice(1));
+  const message = hash.get('error_description');
+  if (!message) return null;
+  return hash.get('error_code') === 'otp_expired'
+    ? 'That email link has expired or was already used. Ask for a new one, or type the code from the email.'
+    : message;
+}
+
 export function createSupabaseApi(url: string, anonKey: string): Api {
+  let linkError = readLinkError();
   const db = createClient(url, anonKey);
 
   // Every visitor gets a (guest) session before touching user data.
@@ -166,6 +177,21 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
         options: { shouldCreateUser: false, emailRedirectTo: redirectTo() },
       });
       if (error) throw new Error(error.message);
+    },
+
+    async verifyEmailCode(email, code, kind) {
+      const { error } = await db.auth.verifyOtp({
+        email,
+        token: code.replace(/\s+/g, ''),
+        type: kind === 'login' ? 'email' : 'email_change',
+      });
+      if (error) throw new Error(error.message);
+    },
+
+    takeLinkError() {
+      const e = linkError;
+      linkError = null;
+      return e;
     },
 
     async listGroups() {

@@ -467,3 +467,5 @@ main { flex: 1; }
 .score-chart__table table { margin-top: 6px; border-collapse: collapse; }
 .score-chart__table td, .score-chart__table th { padding: 2px 12px 2px 0; text-align: left; font-variant-numeric: tabular-nums; }
 @media (max-width: 560px) { .score-chart__axis { font-size: 20px; } }
+.link-button { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); cursor: pointer; }
+.link-button:hover { text-decoration: underline; }

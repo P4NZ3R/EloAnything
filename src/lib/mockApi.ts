@@ -285,6 +285,8 @@ export function createMockApi(): Api {
     leaveGroup: demoOnly,
     saveAccountWithEmail: demoOnly,
     logInWithEmail: demoOnly,
+    verifyEmailCode: demoOnly,
+    takeLinkError: () => null,
     logOut: demoOnly,
   };
 }

@@ -153,6 +153,10 @@ export interface Api {
   saveAccountWithEmail(email: string): Promise<void>;
   /** Log into an existing account on this device (magic link). */
   logInWithEmail(email: string): Promise<void>;
+  /** Finish either of the two above with the code from the email ('save' = email change, 'login' = magic link). */
+  verifyEmailCode(email: string, code: string, kind: 'save' | 'login'): Promise<void>;
+  /** Error from a failed email link (expired, already used), once; null if none. */
+  takeLinkError(): string | null;
   /** Name shown to your groups (2-24 characters). Returns the saved (trimmed) name. */
   setDisplayName(name: string): Promise<string>;
   /** Groups need an email account and a display name. */

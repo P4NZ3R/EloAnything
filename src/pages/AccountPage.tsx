@@ -6,32 +6,88 @@ import { CATEGORIES } from '../lib/categories';
 import { onMerge } from '../lib/events';
 import type { Account, ItemInfo } from '../lib/types';
 
-function EmailForm({ label, button, onSubmit }: { label: string; button: string; onSubmit: (email: string) => Promise<void> }) {
-  const [email, setEmail] = useState('');
-  const [state, setState] = useState<'idle' | 'sending' | 'sent' | string>('idle');
+const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-  const submit = async (e: FormEvent) => {
+/** Email, then the code from the email (its link works too). */
+function EmailForm(props: {
+  label: string;
+  button: string;
+  kind: 'save' | 'login';
+  onSubmit: (email: string) => Promise<void>;
+  onVerified: () => void;
+}) {
+  const [email, setEmail] = useState('');
+  const [code, setCode] = useState('');
+  const [step, setStep] = useState<'email' | 'code'>('email');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const send = async (e: FormEvent) => {
     e.preventDefault();
-    setState('sending');
+    setBusy(true);
+    setError(null);
     try {
-      await onSubmit(email.trim());
-      setState('sent');
+      await props.onSubmit(email.trim());
+      setStep('code');
     } catch (err) {
-      setState(err instanceof Error ? err.message : String(err));
+      setError(errorText(err));
+    }
+    setBusy(false);
+  };
+
+  const verify = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await api.verifyEmailCode(email.trim(), code, props.kind);
+      props.onVerified();
+    } catch (err) {
+      setError(errorText(err));
+      setBusy(false);
     }
   };
 
+  if (step === 'code') {
+    return (
+      <form className="email-form" onSubmit={verify}>
+        <label>
+          Code sent to {email.trim()}
+          <input
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            required
+            pattern="[0-9 ]{6,10}"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            placeholder="123456"
+            autoFocus
+          />
+        </label>
+        <button className="button" type="submit" disabled={busy}>
+          Confirm
+        </button>
+        <p className="form-note">
+          Type the code from the email.{' '}
+          <button className="link-button" type="button" onClick={() => setStep('email')}>
+            Use another email
+          </button>
+        </p>
+        {error && <p className="form-note form-note--error">{error}</p>}
+      </form>
+    );
+  }
+
   return (
-    <form className="email-form" onSubmit={submit}>
+    <form className="email-form" onSubmit={send}>
       <label>
-        {label}
+        {props.label}
         <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
       </label>
-      <button className="button" type="submit" disabled={state === 'sending'}>
-        {button}
+      <button className="button" type="submit" disabled={busy}>
+        {props.button}
       </button>
-      {state === 'sent' && <p className="form-note">Check your inbox and open the link.</p>}
-      {state !== 'idle' && state !== 'sending' && state !== 'sent' && <p className="form-note form-note--error">{state}</p>}
+      {error && <p className="form-note form-note--error">{error}</p>}
     </form>
   );
 }
@@ -83,6 +139,7 @@ export function AccountPage() {
   const [unseen, setUnseen] = useState<Record<string, ItemInfo[]> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [merged, setMerged] = useState<number | null>(null);
+  const [linkError] = useState(() => api.takeLinkError());
 
   const load = useCallback(() => {
     api.getAccount().then(setAccount, (e: unknown) => setError(String(e)));
@@ -119,6 +176,7 @@ export function AccountPage() {
     <section className="account">
       <h1>Your account</h1>
       {error && <p className="notice notice--error">{error}</p>}
+      {linkError && account?.isGuest && <p className="notice notice--error">{linkError}</p>}
       {merged !== null && merged > 0 && (
         <p className="notice">
           Welcome back! {merged} vote{merged === 1 ? '' : 's'} from your guest session were added to your account.
@@ -136,9 +194,21 @@ export function AccountPage() {
                 <p className="form-note">Accounts are available once Supabase is configured.</p>
               ) : (
                 <>
-                  <EmailForm label="Keep your progress: add your email" button="Save account" onSubmit={api.saveAccountWithEmail} />
-                  <EmailForm label="Already have an account? Log in" button="Send login link" onSubmit={api.logInWithEmail} />
-                  <p className="form-note">Open the link in this browser and your guest votes are added to that account.</p>
+                  <EmailForm
+                    label="Keep your progress: add your email"
+                    button="Save account"
+                    kind="save"
+                    onSubmit={api.saveAccountWithEmail}
+                    onVerified={load}
+                  />
+                  <EmailForm
+                    label="Already have an account? Log in"
+                    button="Send login code"
+                    kind="login"
+                    onSubmit={api.logInWithEmail}
+                    onVerified={load}
+                  />
+                  <p className="form-note">Logging in adds this guest’s votes to that account.</p>
                 </>
               )}
             </>
