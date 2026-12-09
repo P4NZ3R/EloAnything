@@ -10,5 +10,15 @@ enable_anonymous_sign_ins = true
 [auth.email]
 enable_signup = true
 
+# Email templates (code only, no links). The live project does not read this file:
+# paste them in Supabase dashboard > Authentication > Emails.
+[auth.email.template.magic_link]
+subject = "Your EloAnything login code"
+content_path = "./supabase/templates/login-code.html"
+
+[auth.email.template.email_change]
+subject = "Confirm your email for EloAnything"
+content_path = "./supabase/templates/email-change-code.html"
+
 [db.seed]
 enabled = false
