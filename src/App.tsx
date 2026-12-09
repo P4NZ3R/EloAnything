@@ -6,13 +6,15 @@ import { RankingPage } from './pages/RankingPage';
 import { VotePage } from './pages/VotePage';
 
 export function App() {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const [, page, pathSlug] = pathname.split('/');
   const current = findCategory(pathSlug) ?? DEFAULT_CATEGORY;
   const slug = current.slug;
   const root = rootOf(current);
   const subs = subcategoriesOf(root.slug);
   const showTabs = page === 'vote' || page === 'ranking';
+  // keep the ranking's ?board= choice when switching category
+  const keep = page === 'ranking' ? search : '';
 
   return (
     <div className="app">
@@ -31,18 +33,18 @@ export function App() {
         <>
           <nav className="categories" aria-label="Categories">
             {topCategories().map((c) => (
-              <NavLink key={c.slug} to={`/${page}/${c.slug}`} className={c.slug === root.slug ? 'active' : undefined}>
+              <NavLink key={c.slug} to={`/${page}/${c.slug}${keep}`} className={c.slug === root.slug ? 'active' : undefined}>
                 {c.name}
               </NavLink>
             ))}
           </nav>
           {subs.length > 0 && (
             <nav className="categories categories--sub" aria-label={`${root.name} subcategories`}>
-              <NavLink to={`/${page}/${root.slug}`} end>
+              <NavLink to={`/${page}/${root.slug}${keep}`} end>
                 All {root.name}
               </NavLink>
               {subs.map((c) => (
-                <NavLink key={c.slug} to={`/${page}/${c.slug}`}>
+                <NavLink key={c.slug} to={`/${page}/${c.slug}${keep}`}>
                   {c.name}
                 </NavLink>
               ))}

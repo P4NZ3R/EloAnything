@@ -34,6 +34,9 @@ export interface VoteResult {
   loser_score: number;
 }
 
+/** global = everyone's votes; mine = only the current user's votes. */
+export type Board = 'global' | 'mine';
+
 export interface Account {
   isGuest: boolean;
   email: string | null;
@@ -43,7 +46,7 @@ export interface Api {
   readonly mode: 'supabase' | 'mock';
   getMatchup(categorySlug: string): Promise<Matchup>;
   vote(matchupId: string, winnerId: string): Promise<VoteResult>;
-  getLeaderboard(categorySlug: string): Promise<RankedItem[]>;
+  getLeaderboard(categorySlug: string, board?: Board): Promise<RankedItem[]>;
 
   /** "Haven't seen it": never show this item to the current user again. */
   markUnseen(itemId: string): Promise<void>;

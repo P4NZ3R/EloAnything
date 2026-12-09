@@ -100,9 +100,13 @@ export function createMockApi(): Api {
       return { winner_id: w.id, loser_id: l.id, delta, k, winner_score: w.score, loser_score: l.score };
     },
 
-    async getLeaderboard(categorySlug) {
+    async getLeaderboard(categorySlug, board = 'global') {
       await pause();
-      const items = [...(load().items[categorySlug] ?? [])].sort(
+      const state = load();
+      // Demo mode has a single voter, so "mine" is the global board minus unseen items never voted.
+      const all = state.items[categorySlug] ?? [];
+      const visible = board === 'mine' ? all.filter((i) => i.matches > 0 || !state.unseen.includes(i.id)) : all;
+      const items = [...visible].sort(
         (x, y) => y.score - x.score || x.title.localeCompare(y.title),
       );
       const rated = items.filter((i) => i.matches > 0);

@@ -252,3 +252,65 @@ describe('security', () => {
     ).rejects.toThrow(/Unknown matchup/);
   });
 });
+
+describe('my_item_rankings (personal leaderboard)', () => {
+  let db: Db;
+  beforeAll(async () => {
+    db = await createDb();
+    await seedData(db);
+    await castVotes(db, 60, [U1, U2], ['films']);
+  });
+
+  type Row = { id: string; score: number; matches: number; wins: number; rank: number | null; tier: string | null };
+  const mine = (user: string, slug = 'films') =>
+    asUser(db, user, async (tx) =>
+      (await tx.query<Row>(`select id, score, matches, wins, rank, tier from my_item_rankings where category_slug = $1`, [slug])).rows,
+    );
+
+  test("shows the signed-in user's own pool, ranked", async () => {
+    for (const user of [U1, U2]) {
+      const rows = await mine(user);
+      expect(rows).toHaveLength(14);
+      const own = await poolScores(db, 'films', 'user', user);
+      const rated = rows.filter((r) => r.matches > 0);
+      for (const r of rows) {
+        const s = own.get(r.id);
+        expect(r.score).toBe(s?.score ?? 1000);
+        expect(r.matches).toBe(s?.matches ?? 0);
+        expect(r.rank === null).toBe(r.matches === 0);
+        if (r.rank !== null) expect(r.rank).toBe(rated.filter((o) => o.score > r.score).length + 1);
+      }
+      expect(rows.reduce((sum, r) => sum + r.score - 1000, 0)).toBe(0);
+    }
+    expect(await mine(U1)).not.toEqual(await mine(U2));
+  });
+
+  test('a user with no votes sees every item at 1000, not ranked', async () => {
+    const rows = await mine(U3);
+    expect(rows).toHaveLength(14);
+    expect(rows.every((r) => r.score === 1000 && r.rank === null && r.tier === null)).toBe(true);
+  });
+
+  test('unseen items are hidden unless they already have personal matches', async () => {
+    const [voted, fresh] = await asUser(db, U3, async (tx) => {
+      const m = (await tx.query<{ m: Matchup }>(`select get_matchup('films') as m`)).rows[0].m;
+      await tx.query('select vote($1, $2)', [m.matchup_id, m.items[0].id]);
+      const other = (await tx.query<{ id: string }>(
+        `select id from items i where i.id <> all($1::uuid[]) and i.category_id = (select id from categories where slug = 'films') limit 1`,
+        [m.items.map((i) => i.id)],
+      )).rows[0].id;
+      return [m.items[0].id, other];
+    });
+    await asUser(db, U3, (tx) =>
+      tx.query(`insert into user_unseen (user_id, item_id) values ($1, $2), ($1, $3)`, [U3, voted, fresh]),
+    );
+    const ids = (await mine(U3)).map((r) => r.id);
+    expect(ids).toContain(voted);
+    expect(ids).not.toContain(fresh);
+    expect(ids).toHaveLength(13);
+  });
+
+  test('guests without a session cannot read it', async () => {
+    await expect(asAnon(db, (tx) => tx.query('select 1 from my_item_rankings'))).rejects.toThrow();
+  });
+});

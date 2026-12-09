@@ -326,3 +326,12 @@ main { flex: 1; }
 .categories--sub { flex-wrap: wrap; margin-top: -4px; }
 .categories--sub a { padding: 4px 12px; font-size: 0.8rem; }
 .categories--sub a.active { background: var(--surface-2); border-color: var(--accent); color: var(--text); }
+
+/* ---------- global / personal leaderboard toggle ---------- */
+.board-toggle { display: inline-flex; gap: 2px; padding: 3px; margin: 0 0 16px; border-radius: 999px; background: var(--surface-2); }
+.board-toggle button {
+  border: 0; background: none; cursor: pointer; font: inherit; font-weight: 600; font-size: 0.9rem;
+  padding: 5px 16px; border-radius: 999px; color: var(--muted);
+}
+.board-toggle button:hover { color: var(--text); }
+.board-toggle button.active { background: var(--accent); color: var(--bg); }

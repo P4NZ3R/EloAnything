@@ -39,9 +39,10 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
       return data as VoteResult;
     },
 
-    async getLeaderboard(categorySlug) {
+    async getLeaderboard(categorySlug, board = 'global') {
+      if (board === 'mine') await ensureUser();
       const { data, error } = await db
-        .from('item_rankings')
+        .from(board === 'mine' ? 'my_item_rankings' : 'item_rankings')
         .select('id, title, subtitle, image_url, score, matches, wins, rank, tier')
         .eq('category_slug', categorySlug)
         .order('score', { ascending: false })

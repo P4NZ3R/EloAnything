@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Link, Navigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { Poster } from '../components/Poster';
 import { TierBadge } from '../components/TierBadge';
 import { api } from '../lib/api';
 import { findCategory } from '../lib/categories';
 import { TIERS } from '../lib/tiers';
-import type { RankedItem } from '../lib/types';
+import type { Board, RankedItem } from '../lib/types';
 
 function Row({ item }: { item: RankedItem }) {
   return (
@@ -29,16 +29,24 @@ function Row({ item }: { item: RankedItem }) {
 export function RankingPage() {
   const { category: slug } = useParams();
   const category = findCategory(slug);
+  const [params, setParams] = useSearchParams();
+  const board: Board = params.get('board') === 'mine' ? 'mine' : 'global';
   const [items, setItems] = useState<RankedItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!category) return;
     setItems(null);
-    api.getLeaderboard(category.slug).then(setItems, (e: unknown) =>
-      setError(e instanceof Error ? e.message : String(e)),
+    setError(null);
+    let stale = false;
+    api.getLeaderboard(category.slug, board).then(
+      (rows) => !stale && setItems(rows),
+      (e: unknown) => !stale && setError(e instanceof Error ? e.message : String(e)),
     );
-  }, [category]);
+    return () => {
+      stale = true;
+    };
+  }, [category, board]);
 
   if (!category) return <Navigate to="/" replace />;
 
@@ -48,15 +56,35 @@ export function RankingPage() {
   return (
     <section className="ranking">
       <div className="ranking__head">
-        <h1>{category.name} ranking</h1>
+        <h1>{board === 'mine' ? `My ${category.name} ranking` : `${category.name} ranking`}</h1>
         <Link className="button" to={`/vote/${category.slug}`}>
           Vote
         </Link>
       </div>
 
+      <div className="board-toggle" role="tablist" aria-label="Leaderboard">
+        {(['global', 'mine'] as const).map((b) => (
+          <button
+            key={b}
+            type="button"
+            role="tab"
+            aria-selected={board === b}
+            className={board === b ? 'active' : undefined}
+            onClick={() => setParams(b === 'mine' ? { board: 'mine' } : {}, { replace: true })}
+          >
+            {b === 'mine' ? 'Mine' : 'Everyone'}
+          </button>
+        ))}
+      </div>
+
       {error && <p className="notice notice--error">{error}</p>}
       {!items && !error && <p className="notice">Loading…</p>}
       {items && items.length === 0 && <p className="notice">No items yet.</p>}
+      {board === 'mine' && items && items.length > 0 && items.every((i) => !i.tier) && (
+        <p className="notice">
+          Your own ranking fills up as you vote. <Link to={`/vote/${category.slug}`}>Start voting</Link>
+        </p>
+      )}
 
       {items &&
         TIERS.map(({ tier, label }) => {

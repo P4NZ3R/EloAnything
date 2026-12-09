@@ -46,7 +46,8 @@ To add items, append rows to
 - `reset_scores(slug)`: the user's **manual** reset, run by hand in the Supabase SQL editor only. It adds a
   `score_resets` marker (votes are kept; earlier votes stop counting) and empties the category's pools.
   Never schedule it. recompute/reset/elo_apply are not callable by clients.
-- Matchmaking and `item_rankings` use the global pool.
+- Matchmaking and `item_rankings` use the global pool. `my_item_rankings` (same columns) is the signed-in user's
+  own pool (Ranking page: Everyone / Mine, `?board=mine`); it hides "not seen" items that have no personal matches.
 
 ## ELO rules (do not break these)
 
