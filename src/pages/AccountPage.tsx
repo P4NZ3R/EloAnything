@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { GroupsPanel } from '../components/GroupsPanel';
 import { Poster } from '../components/Poster';
 import { api } from '../lib/api';
 import { CATEGORIES } from '../lib/categories';
+import { onMerge } from '../lib/events';
 import type { Account, ItemInfo } from '../lib/types';
 
 function EmailForm({ label, button, onSubmit }: { label: string; button: string; onSubmit: (email: string) => Promise<void> }) {
@@ -34,10 +36,53 @@ function EmailForm({ label, button, onSubmit }: { label: string; button: string;
   );
 }
 
+function NameForm({ current, onSaved }: { current: string | null; onSaved: (name: string) => void }) {
+  const [name, setName] = useState(current ?? '');
+  const [state, setState] = useState<'idle' | 'saving' | 'saved' | string>('idle');
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setState('saving');
+    try {
+      const saved = await api.setDisplayName(name);
+      setName(saved);
+      onSaved(saved);
+      setState('saved');
+    } catch (err) {
+      setState(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  return (
+    <form className="email-form" onSubmit={submit}>
+      <label>
+        Your name (shown to your groups)
+        <input
+          required
+          minLength={2}
+          maxLength={24}
+          value={name}
+          onChange={(e) => {
+            setName(e.target.value);
+            setState('idle');
+          }}
+          placeholder="e.g. Andrea"
+        />
+      </label>
+      <button className="button" type="submit" disabled={state === 'saving' || name.trim() === (current ?? '')}>
+        Save
+      </button>
+      {state === 'saved' && <p className="form-note">Saved.</p>}
+      {state !== 'idle' && state !== 'saving' && state !== 'saved' && <p className="form-note form-note--error">{state}</p>}
+    </form>
+  );
+}
+
 export function AccountPage() {
   const [account, setAccount] = useState<Account | null>(null);
   const [unseen, setUnseen] = useState<Record<string, ItemInfo[]> | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [merged, setMerged] = useState<number | null>(null);
 
   const load = useCallback(() => {
     api.getAccount().then(setAccount, (e: unknown) => setError(String(e)));
@@ -48,6 +93,15 @@ export function AccountPage() {
   }, []);
 
   useEffect(load, [load]);
+  // a guest session was merged into this account after the magic-link login
+  useEffect(
+    () =>
+      onMerge((votes) => {
+        setMerged(votes);
+        load();
+      }),
+    [load],
+  );
 
   const restore = async (id: string) => {
     await api.restoreUnseen(id);
@@ -65,6 +119,11 @@ export function AccountPage() {
     <section className="account">
       <h1>Your account</h1>
       {error && <p className="notice notice--error">{error}</p>}
+      {merged !== null && merged > 0 && (
+        <p className="notice">
+          Welcome back! {merged} vote{merged === 1 ? '' : 's'} from your guest session were added to your account.
+        </p>
+      )}
 
       {account && (
         <div className="panel">
@@ -79,6 +138,7 @@ export function AccountPage() {
                 <>
                   <EmailForm label="Keep your progress: add your email" button="Save account" onSubmit={api.saveAccountWithEmail} />
                   <EmailForm label="Already have an account? Log in" button="Send login link" onSubmit={api.logInWithEmail} />
+                  <p className="form-note">Open the link in this browser and your guest votes are added to that account.</p>
                 </>
               )}
             </>
@@ -94,6 +154,14 @@ export function AccountPage() {
           )}
         </div>
       )}
+
+      {account && (
+        <div className="panel">
+          <NameForm current={account.displayName} onSaved={(n) => setAccount({ ...account, displayName: n })} />
+        </div>
+      )}
+
+      {account && <GroupsPanel account={account} />}
 
       {unseen &&
         CATEGORIES.map((c) => {

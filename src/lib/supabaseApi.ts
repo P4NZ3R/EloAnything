@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
-import type { Api, DailySet, ItemInfo, Matchup, RankedItem, Streak, VoteResult } from './types';
+import type { Api, DailySet, Group, ItemInfo, ItemRequestResult, Matchup, RankedItem, Streak, VoteResult } from './types';
+import { announceMerge } from './events';
 
 export function createSupabaseApi(url: string, anonKey: string): Api {
   const db = createClient(url, anonKey);
@@ -22,6 +23,24 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
 
   const redirectTo = () => `${window.location.origin}/account`;
 
+  // Guest -> existing account: logInWithEmail() keeps a merge token from the guest session; once the magic link
+  // signs into the account, the guest's votes are moved over (public.merge_guest).
+  const MERGE_KEY = 'eloanything.mergeToken';
+  let merging = false;
+  db.auth.onAuthStateChange((_event, session) => {
+    const token = localStorage.getItem(MERGE_KEY);
+    if (!token || !session || session.user.is_anonymous || merging) return;
+    merging = true;
+    // outside the auth callback (supabase-js must not be awaited inside it)
+    setTimeout(async () => {
+      const { data, error } = await db.rpc('merge_guest', { p_token: token });
+      merging = false;
+      if (error) return; // keep the token: retried on the next sign-in event
+      localStorage.removeItem(MERGE_KEY);
+      announceMerge((data as { merged_votes: number }).merged_votes);
+    }, 0);
+  });
+
   return {
     mode: 'supabase',
 
@@ -40,11 +59,14 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
     },
 
     async getLeaderboard(categorySlug, board = 'global') {
-      if (board === 'mine') await ensureUser();
-      const { data, error } = await db
-        .from(board === 'mine' ? 'my_item_rankings' : 'item_rankings')
-        .select('id, title, subtitle, image_url, score, matches, wins, rank, tier, min_matches')
-        .eq('category_slug', categorySlug)
+      if (board !== 'global') await ensureUser();
+      const groupId = board.startsWith('group:') ? board.slice(6) : null;
+      let query = db
+        .from(groupId ? 'group_item_rankings' : board === 'mine' ? 'my_item_rankings' : 'item_rankings')
+        .select('id, title, subtitle, image_url, score, matches, wins, rank, tier, min_matches, prev_rank, prev_day')
+        .eq('category_slug', categorySlug);
+      if (groupId) query = query.eq('group_id', groupId);
+      const { data, error } = await query
         .order('score', { ascending: false })
         .order('title', { ascending: true })
         .limit(1000);
@@ -108,9 +130,23 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
     },
 
     async getAccount() {
+      const userId = await ensureUser();
+      const [{ data }, profile] = await Promise.all([
+        db.auth.getUser(),
+        db.from('profiles').select('display_name').eq('user_id', userId).maybeSingle(),
+      ]);
+      return {
+        isGuest: data.user?.is_anonymous ?? true,
+        email: data.user?.email ?? null,
+        displayName: (profile.data?.display_name as string | undefined) ?? null,
+      };
+    },
+
+    async setDisplayName(name) {
       await ensureUser();
-      const { data } = await db.auth.getUser();
-      return { isGuest: data.user?.is_anonymous ?? true, email: data.user?.email ?? null };
+      const { data, error } = await db.rpc('set_display_name', { p_name: name });
+      if (error) throw new Error(error.message);
+      return data as string;
     },
 
     async saveAccountWithEmail(email) {
@@ -120,11 +156,57 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
     },
 
     async logInWithEmail(email) {
+      const { data } = await db.auth.getSession();
+      if (data.session?.user.is_anonymous) {
+        const { data: token } = await db.rpc('create_merge_token');
+        if (token) localStorage.setItem(MERGE_KEY, token as string);
+      }
       const { error } = await db.auth.signInWithOtp({
         email,
         options: { shouldCreateUser: false, emailRedirectTo: redirectTo() },
       });
       if (error) throw new Error(error.message);
+    },
+
+    async listGroups() {
+      const { data: session } = await db.auth.getSession();
+      if (!session.session) return [];
+      const { data, error } = await db.rpc('my_groups');
+      if (error) throw new Error(error.message);
+      return (data ?? []) as Group[];
+    },
+
+    async createGroup(name) {
+      await ensureUser();
+      const { error } = await db.rpc('create_group', { p_name: name });
+      if (error) throw new Error(error.message);
+    },
+
+    async joinGroup(inviteCode) {
+      await ensureUser();
+      const { data, error } = await db.rpc('join_group', { p_code: inviteCode });
+      if (error) throw new Error(error.message);
+      return data as { id: string; name: string };
+    },
+
+    async leaveGroup(groupId) {
+      await ensureUser();
+      const { error } = await db.rpc('leave_group', { p_group: groupId });
+      if (error) throw new Error(error.message);
+    },
+
+    async existingItems(qids) {
+      if (qids.length === 0) return [];
+      const { data, error } = await db.from('items').select('external_id').in('external_id', qids);
+      if (error) throw new Error(error.message);
+      return (data ?? []).map((r) => r.external_id as string);
+    },
+
+    async requestItem(qid) {
+      await ensureUser();
+      const { data, error } = await db.rpc('request_item', { p_qid: qid });
+      if (error) throw new Error(error.message);
+      return data as ItemRequestResult;
     },
 
     async logOut() {

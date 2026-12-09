@@ -1,0 +1,120 @@
+// Item requests (migration 20261209000008). wiki_fetch() is replaced by canned Wikidata / Wikipedia answers.
+import { beforeEach, describe, expect, test } from 'vitest';
+import { asUser, createDb, type Db } from './db';
+
+const ACCOUNT = '00000000-0000-0000-0000-0000000000b1';
+const GUEST = '00000000-0000-0000-0000-0000000000a1';
+
+const entity = (qid: string, label: string, wikiPath: string | null, claims: Record<string, string[]> = {}) => ({
+  entities: {
+    [qid]: {
+      id: qid,
+      labels: { en: { value: label } },
+      sitelinks: wikiPath ? { enwiki: { title: decodeURIComponent(wikiPath).replace(/_/g, ' '), url: `https://en.wikipedia.org/wiki/${wikiPath}` } } : {},
+      claims: Object.fromEntries(Object.entries(claims).map(([p, times]) =>
+        [p, times.map((t) => ({ mainsnak: { datavalue: { value: { time: t } } } }))])),
+    },
+  },
+});
+const page = (description: string, thumb: string | null) => ({
+  query: { pages: [{ description, ...(thumb ? { thumbnail: { source: `${thumb}?x=1` } } : {}) }] },
+});
+
+const FIXTURES: [string, unknown][] = [
+  // a film
+  ['ids=Q1001', entity('Q1001', 'Romeo + Juliet', 'Romeo_%2B_Juliet', { P577: ['+1996-11-01T00:00:00Z', '+1997-01-01T00:00:00Z'] })],
+  ['titles=Romeo_%2B_Juliet', page('1996 film by Baz Luhrmann', 'https://upload.wikimedia.org/r.jpg')],
+  // a TV series: year from P580
+  ['ids=Q1002', entity('Q1002', 'Some Show', 'Some_Show_(TV_series)', { P580: ['+2015-04-01T00:00:00Z'], P577: ['+2014-01-01T00:00:00Z'] })],
+  ['titles=Some_Show_(TV_series)', page('American television series', null)],
+  // a novel
+  ['ids=Q1003', entity('Q1003', 'A Book', 'A_Book')],
+  ['titles=A_Book', page('1950 novel by someone', null)],
+  // no English article
+  ['ids=Q1004', entity('Q1004', 'Local film', null)],
+  // a franchise
+  ['ids=Q1005', entity('Q1005', 'Big Saga', 'Big_Saga')],
+  ['titles=Big_Saga', page('American film series', null)],
+];
+
+async function setup() {
+  const db = await createDb();
+  await db.exec(`insert into auth.users (id, is_anonymous) values ('${ACCOUNT}', false), ('${GUEST}', true);
+                 create table test_wiki (pattern text, body jsonb);`);
+  for (const [pattern, body] of FIXTURES) await db.query('insert into test_wiki values ($1, $2)', [pattern, JSON.stringify(body)]);
+  await db.exec(`
+    create or replace function public.wiki_fetch(p_url text) returns jsonb language sql as $$
+      select coalesce((select body from test_wiki where p_url like '%' || pattern || '%' limit 1),
+                      '{"entities": {}}'::jsonb)
+    $$;
+    insert into items (category_id, title, external_id) select id, 'Already here', 'Q9' from categories where slug = 'films';`);
+  return db;
+}
+
+const request = (db: Db, user: string, qid: string) =>
+  asUser(db, user, async (tx) =>
+    (await tx.query<{ r: { status: string; title?: string; subtitle?: string; category?: string; reason?: string } }>(
+      'select request_item($1) as r', [qid])).rows[0].r);
+
+describe('item requests', () => {
+  let db: Db;
+  beforeEach(async () => {
+    db = await setup();
+  });
+
+  test('a valid film is added with title, year and poster, and starts unranked at 1000', async () => {
+    expect(await request(db, ACCOUNT, ' q1001 ')).toEqual({ status: 'added', title: 'Romeo + Juliet', subtitle: '1996', category: 'films' });
+    const { rows } = await db.query(`select title, subtitle, image_url, score, matches, rank from item_rankings where id =
+                                       (select id from items where external_id = 'Q1001')`);
+    expect(rows).toEqual([{ title: 'Romeo + Juliet', subtitle: '1996', image_url: 'https://upload.wikimedia.org/r.jpg',
+      score: 1000, matches: 0, rank: null }]);
+  });
+
+  test('a TV series goes to series with its start year', async () => {
+    expect(await request(db, ACCOUNT, 'Q1002')).toMatchObject({ status: 'added', subtitle: '2015', category: 'series' });
+  });
+
+  test('rejected: not film/series, no English article, franchise, unknown id; duplicates are reported', async () => {
+    expect(await request(db, ACCOUNT, 'Q1003')).toMatchObject({ status: 'rejected', reason: expect.stringMatching(/novel/) });
+    expect(await request(db, ACCOUNT, 'Q1004')).toMatchObject({ status: 'rejected', reason: expect.stringMatching(/English Wikipedia/) });
+    expect(await request(db, ACCOUNT, 'Q1005')).toMatchObject({ status: 'rejected' });
+    expect(await request(db, ACCOUNT, 'Q7777')).toMatchObject({ status: 'rejected', reason: 'Not found on Wikidata' });
+    expect(await request(db, ACCOUNT, 'Q9')).toEqual({ status: 'duplicate', title: 'Already here', category: 'films' });
+    expect((await db.query(`select 1 from items where external_id in ('Q1003', 'Q1004', 'Q1005', 'Q7777')`)).rows).toHaveLength(0);
+    expect((await db.query('select status from item_requests order by id')).rows.map((r) => (r as { status: string }).status))
+      .toEqual(['rejected', 'rejected', 'rejected', 'rejected', 'duplicate']);
+  });
+
+  test('guests cannot request; bad ids are refused; daily limit', async () => {
+    await expect(request(db, GUEST, 'Q1001')).rejects.toThrow(/needs an account/);
+    await expect(request(db, ACCOUNT, 'film')).rejects.toThrow(/Not a Wikidata id/);
+    await db.exec(`update settings set value = 2 where key = 'item_requests_per_day'`);
+    await request(db, ACCOUNT, 'Q1001');
+    await request(db, ACCOUNT, 'Q1003');
+    await expect(request(db, ACCOUNT, 'Q1002')).rejects.toThrow(/2 items per day/);
+  });
+
+  test('clients cannot call wiki_fetch or write requests directly', async () => {
+    await expect(asUser(db, ACCOUNT, (tx) => tx.query(`select wiki_fetch('https://example.com')`))).rejects.toThrow();
+    await expect(asUser(db, ACCOUNT, (tx) =>
+      tx.query(`insert into item_requests (user_id, qid, status) values ($1, 'Q1', 'added')`, [ACCOUNT]))).rejects.toThrow();
+  });
+
+  test('wiki_kind mirrors kindFromDescription', async () => {
+    const cases: [string, string | null][] = [
+      ['2010 film by Christopher Nolan', 'film'],
+      ['1997 anime film', 'film'],
+      ['American television series', 'series'],
+      ['British sitcom', 'series'],
+      ['Japanese anime television series', 'series'],
+      ['film series', 'franchise'],
+      ['1950 novel', null],
+      ['video game', null],
+      ['', null],
+    ];
+    for (const [desc, kind] of cases) {
+      const { rows } = await db.query<{ k: string | null }>('select wiki_kind($1) as k', [desc]);
+      expect(rows[0].k, desc).toBe(kind);
+    }
+  });
+});

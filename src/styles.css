@@ -384,3 +384,29 @@ main { flex: 1; }
   .topbar nav a { padding: 6px 7px; font-size: 0.85rem; }
   .streak { margin-left: 2px; font-size: 0.75rem; }
 }
+
+/* ---------- rank movement ---------- */
+.row__rank { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.1; }
+.move { font-size: 0.62rem; font-weight: 800; letter-spacing: 0.02em; }
+.move--up { color: var(--up); }
+.move--down { color: var(--down); }
+.move--new { color: var(--accent); }
+
+/* ---------- groups ---------- */
+.board-toggle { flex-wrap: wrap; max-width: 100%; }
+.group-list { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.group-card { padding: 10px 12px; border-radius: var(--radius); background: var(--surface-2); display: flex; flex-direction: column; gap: 6px; }
+.group-card__head { display: flex; justify-content: space-between; gap: 12px; }
+.group-card__members { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 10px; color: var(--muted); font-size: 0.85rem; }
+.group-card__members .me { color: var(--text); font-weight: 600; }
+.group-card__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.group-card__actions code { color: var(--accent); letter-spacing: 0.08em; }
+.duel-stats__group { margin: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 12px; font-size: 0.85rem; }
+.duel-stats__group .agree { color: var(--up); }
+.duel-stats__group .disagree { color: var(--down); }
+.join-button { border: 0; font: inherit; font-weight: 700; cursor: pointer; margin-top: 8px; }
+
+/* ---------- suggest ---------- */
+.search { width: 100%; margin: 12px 0; padding: 10px 14px; border-radius: 999px; border: 1px solid var(--surface-2);
+  background: var(--surface); color: var(--text); font: inherit; }
+.search:focus { outline: 2px solid var(--accent); outline-offset: 1px; }

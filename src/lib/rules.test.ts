@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MATCH_RANGE, pairKey, pickPair } from './matchmaking';
 import { tierFor } from './tiers';
 import { pickDailyPairs, streakFrom } from './daily';
+import { kindFromDescription } from './wikiSearch';
 
 describe('tiers', () => {
   it('splits 100 items into the agreed percentiles', () => {
@@ -96,5 +97,15 @@ describe('daily helpers (mirror of user_streak / ensure_daily_duels)', () => {
     expect(pickDailyPairs(items, '2026-12-09films')).toEqual(pairs);
     expect(pickDailyPairs(items, '2026-12-10films')).not.toEqual(pairs);
     for (const [a, b] of pairs) expect(a.score).toBeLessThanOrEqual(b.score);
+  });
+});
+
+describe('wiki kind (mirror of public.wiki_kind / scripts kindFromDescription)', () => {
+  it('classifies descriptions like the server', () => {
+    expect(kindFromDescription('2010 film by Christopher Nolan')).toBe('film');
+    expect(kindFromDescription('1997 anime film')).toBe('film');
+    expect(kindFromDescription('American television series')).toBe('series');
+    expect(kindFromDescription('film series')).toBe('franchise');
+    expect(kindFromDescription('1950 novel')).toBeNull();
   });
 });

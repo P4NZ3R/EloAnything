@@ -44,6 +44,15 @@ export function DuelStats({ stats, winner, loser }: Props) {
       ) : (
         <p className="duel-stats__split">You're the first to vote this duel.</p>
       )}
+      {stats.group_picks && stats.group_picks.length > 0 && (
+        <p className="duel-stats__group">
+          {stats.group_picks.map((g, i) => (
+            <span key={i} className={g.pick === winner.id ? 'agree' : 'disagree'}>
+              {g.name} picked {g.pick === winner.id ? winner.title : loser.title}
+            </span>
+          ))}
+        </p>
+      )}
       <ul className="duel-stats__totals">
         <Totals item={winner} t={stats.winner} />
         <Totals item={loser} t={stats.loser} />

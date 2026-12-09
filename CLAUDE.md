@@ -38,8 +38,9 @@ To add items, append rows to
 ## Votes, pools and scores
 
 - `votes` is the **source of truth** (who voted, pair, winner, order). Never delete votes.
-- A **pool** is one leaderboard of a category: `global` (all votes) or `user` (one person's votes); groups come
-  later. One vote updates every pool `pools_for_vote()` returns; the replay uses `pool_counts_vote()`: keep them in agreement.
+- A **pool** is one leaderboard of a category: `global` (all votes), `user` (one person's votes) or `group` (its
+  members' votes, including votes cast before joining). One vote updates every pool `pools_for_vote()` returns; the
+  replay uses `pool_counts_vote()`: keep them in agreement.
 - `pool_scores` is a **cache** of each pool's ELO, updated by `vote()`. A missing row = 1000 / 0 matches.
 - `recompute_scores([slug])` rebuilds every pool from the vote log with the current formula. A migration that
   changes the ELO formula must end with `select public.recompute_scores();` (that is how changes become retroactive).
@@ -88,6 +89,12 @@ global pool, `rank_min_matches_user` (3) in a personal pool; fewer = "Not ranked
 - Every vote returns `stats`: the duel's community split (since the last reset) and both items' global totals.
   The daily list only shows the split of duels the user already voted (no spoilers).
 
+## Rank movement
+
+- The first vote of each UTC day in a category (trigger on `votes`) saves its global ranks in `rank_snapshots`
+  (= ranks at midnight). `item_rankings.prev_rank` / `prev_day` come from the latest snapshot before today; the UI
+  shows ▲n / ▼n / NEW. Snapshots older than 8 days are pruned on the way. Personal boards have no arrows.
+
 ## Settings
 
 `public.settings` (key / integer value) holds tunable rules; change them in the Supabase SQL editor, no deploy needed.
@@ -97,7 +104,31 @@ Clients can read it, not write it. `RANK_MIN_MATCHES` in `src/lib/tiers.ts` mirr
 
 - Every visitor gets a Supabase **anonymous (guest) session** automatically; they can attach an email
   (`updateUser`) to keep it, or log in elsewhere with a magic link. RPCs require a session.
+- Logging in to an **existing** account from a guest session merges the guest's progress: `logInWithEmail` keeps a
+  token from `create_merge_token()` in localStorage, and after the magic link signs in, `merge_guest(token)` moves
+  the guest's votes / unseen / daily completions to the account and rebuilds its pools (`recompute_user_pools`).
+  Works when the link is opened in the same browser. Global scores do not change.
+- `profiles.display_name` (2-24 chars, `set_display_name()`) is what groups show; readable by its owner and fellow
+  group members.
+
+## Groups
+
+- `groups` + `group_members`; `create_group` / `join_group(code)` / `leave_group` / `my_groups` RPCs. Creating or
+  joining needs an email account and a display name. Invite link: `/join/<code>` (8 chars).
+- Joining or leaving rebuilds the group's pools (`recompute_group`, advisory lock `group:<id>`; votes take it
+  shared in `pools_for_vote`). Limits in settings: `group_max_members`, `groups_per_user`, `rank_min_matches_group`.
+- `group_item_rankings` (filter by `group_id` + `category_slug`), Ranking page tab per group (`?board=group:<id>`).
+- `vote_stats()` adds `group_picks`: fellow members' latest pick on the pair (uses `auth.uid()`).
 - "Not seen" on an item stores it in `user_unseen` (RLS: own rows only). There is no "skip this pair" option: the user must pick one or mark an item as not seen.
+
+## Item requests (`/suggest`)
+
+- The browser searches English Wikipedia (`src/lib/wikiSearch.ts`, no Supabase load) and sends the chosen Wikidata id
+  to `request_item(qid)`. The server fetches Wikidata + Wikipedia itself through `wiki_fetch()` (Postgres `http`
+  extension) and adds the item only if it has an English article described as a film / TV series
+  (`wiki_kind()` = `kindFromDescription()` in TS and scripts: keep in sync) and is not in the list yet.
+- Email accounts only, `item_requests_per_day` (5). Every request is logged in `item_requests`.
+  Tests replace `wiki_fetch()` with canned answers.
 
 ## Images
 

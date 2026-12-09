@@ -89,7 +89,7 @@ describe('daily duels', () => {
     const [a, b] = d.items;
     const r1 = await voteDaily(db, U1, d.slot, a.id);
     expect(r1.vote.stats).toEqual({ pair_votes: 1, pair_winner_votes: 1,
-      winner: { matches: 1, wins: 1 }, loser: { matches: 1, wins: 0 } });
+      winner: { matches: 1, wins: 1 }, loser: { matches: 1, wins: 0 }, group_picks: [] });
     const r2 = await voteDaily(db, U2, d.slot, b.id);
     expect(r2.vote.stats).toMatchObject({ pair_votes: 2, pair_winner_votes: 1,
       winner: { matches: 2, wins: 1 }, loser: { matches: 2, wins: 1 } });
@@ -130,5 +130,54 @@ describe('streak', () => {
     expect(await streak()).toEqual({ current: 4, best: 4, today_done: true });
     await db.exec(`delete from daily_completions where day >= utc_today() - 1`);
     expect(await streak()).toEqual({ current: 0, best: 4, today_done: false });
+  });
+});
+
+describe('rank movement (snapshots)', () => {
+  test('the first vote of the day saves the ranks; item_rankings compares with the latest earlier day', async () => {
+    const db = await setup(6);
+    await db.exec(`update settings set value = 1 where key = 'rank_min_matches_global'`);
+    type R = { id: string; rank: number | null; prev_rank: number | null; prev_day: string | null };
+    const ranking = async () =>
+      (await db.query<R>(`select id, rank, prev_rank, prev_day::text from item_rankings where category_slug = 'films' order by id`)).rows;
+    const voteOnce = async (user: string) => {
+      const m = await asUser(db, user, async (tx) =>
+        (await tx.query<{ m: { matchup_id: string; items: { id: string }[] } }>(`select get_matchup('films') as m`)).rows[0].m);
+      await asUser(db, user, (tx) => tx.query('select vote($1, $2)', [m.matchup_id, m.items[0].id]));
+    };
+
+    await voteOnce(U1);
+    // today's snapshot was taken before the vote: nothing ranked yet then
+    expect((await db.query(`select * from rank_snapshot_days`)).rows).toHaveLength(1);
+    expect((await db.query(`select * from rank_snapshots`)).rows).toHaveLength(0);
+    expect((await ranking()).every((r) => r.prev_day === null)).toBe(true); // no earlier day yet
+
+    // pretend today's snapshot was taken yesterday, then vote today
+    const before = await ranking();
+    await db.exec(`update rank_snapshot_days set day = utc_today() - 1`);
+    await db.exec(`insert into rank_snapshots (day, category_id, item_id, rank)
+                   select utc_today() - 1, category_id, id, rank from item_rankings where category_slug = 'films' and rank is not null`);
+    await voteOnce(U2);
+    await voteOnce(U1);
+    const after = await ranking();
+    for (const r of after) {
+      const b = before.find((x) => x.id === r.id)!;
+      expect(r.prev_rank).toBe(b.rank);
+      expect(r.prev_day).not.toBeNull();
+    }
+    // one snapshot per day, even after several votes
+    expect((await db.query(`select day::text from rank_snapshot_days order by day`)).rows).toHaveLength(2);
+  });
+
+  test('snapshots older than 8 days are pruned', async () => {
+    const db = await setup(4);
+    await db.exec(`insert into rank_snapshot_days (day, category_id) select utc_today() - 20, id from categories where slug = 'films';
+                   insert into rank_snapshots (day, category_id, item_id, rank)
+                   select utc_today() - 20, category_id, id, 1 from items limit 1;`);
+    const m = await asUser(db, U1, async (tx) =>
+      (await tx.query<{ m: { matchup_id: string; items: { id: string }[] } }>(`select get_matchup('films') as m`)).rows[0].m);
+    await asUser(db, U1, (tx) => tx.query('select vote($1, $2)', [m.matchup_id, m.items[0].id]));
+    expect((await db.query(`select 1 from rank_snapshots where day < utc_today() - 8`)).rows).toHaveLength(0);
+    expect((await db.query(`select 1 from rank_snapshot_days where day < utc_today() - 8`)).rows).toHaveLength(0);
   });
 });

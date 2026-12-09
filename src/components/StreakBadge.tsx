@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
+import { onStreak } from '../lib/events';
 import type { Streak } from '../lib/types';
 
 /** Flame + current daily streak; loaded once, then updated by the Daily page (no polling). */
@@ -8,9 +9,7 @@ export function StreakBadge() {
 
   useEffect(() => {
     api.getStreak().then(setStreak, () => {});
-    const onStreak = (e: Event) => setStreak((e as CustomEvent<Streak>).detail);
-    window.addEventListener('eloanything:streak', onStreak);
-    return () => window.removeEventListener('eloanything:streak', onStreak);
+    return onStreak(setStreak);
   }, []);
 
   if (!streak || streak.current === 0) return null;

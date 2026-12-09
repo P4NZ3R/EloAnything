@@ -30,6 +30,9 @@ interface MockState {
   daily?: Record<string, [string, string][]>;
   /** UTC days with a completed daily set */
   completed?: string[];
+  displayName?: string;
+  /** category -> day -> global ranks at the first vote of that day (see public.snapshot_ranks) */
+  snapshots?: Record<string, Record<string, Record<string, number>>>;
 }
 
 const SEED: Record<string, SeedItem[]> = seed;
@@ -58,6 +61,7 @@ function load(): MockState {
   state.votes ??= {};
   state.daily ??= {};
   state.completed ??= [];
+  state.snapshots ??= {};
   return state;
 }
 
@@ -77,10 +81,26 @@ const demoOnly = async () => {
 
 const totals = (i: StoredItem) => ({ matches: i.matches, wins: i.wins });
 
+/** Global ranks of a category (ties share a rank), rated items only. */
+function ranks(items: StoredItem[], min: number): Map<string, number> {
+  const rated = items.filter((i) => i.matches >= min);
+  return new Map(rated.map((i) => [i.id, rated.filter((r) => r.score > i.score).length + 1]));
+}
+
+/** First vote of the day: remember the ranks (mirror of public.snapshot_ranks), keep 8 days. */
+function snapshot(state: MockState, category: string) {
+  const day = utcToday();
+  const byDay = (state.snapshots![category] ??= {});
+  if (byDay[day]) return;
+  byDay[day] = Object.fromEntries(ranks(state.items[category], RANK_MIN_MATCHES.global));
+  for (const d of Object.keys(byDay)) if (d < utcToday(new Date(Date.now() - 8 * 86_400_000))) delete byDay[d];
+}
+
 /** Apply one vote (same rules as public.cast_vote, single voter). */
 function castVote(state: MockState, category: string, winnerId: string, loserId: string): VoteResult {
   const key = pairKey(winnerId, loserId);
   if (state.votes![key]) throw new Error('You already voted this pair');
+  snapshot(state, category);
   const items = state.items[category];
   const w = items.find((i) => i.id === winnerId)!;
   const l = items.find((i) => i.id === loserId)!;
@@ -153,12 +173,23 @@ export function createMockApi(): Api {
       const all = state.items[categorySlug] ?? [];
       const visible = board === 'mine' ? all.filter((i) => i.matches > 0 || !state.unseen.includes(i.id)) : all;
       const items = [...visible].sort((x, y) => y.score - x.score || x.title.localeCompare(y.title));
-      const min = RANK_MIN_MATCHES[board];
-      const rated = items.filter((i) => i.matches >= min);
+      const min = board === 'mine' ? RANK_MIN_MATCHES.mine : RANK_MIN_MATCHES.global;
+      const current = ranks(items, min);
+      const prevDay =
+        board === 'global'
+          ? Object.keys(state.snapshots![categorySlug] ?? {}).filter((d) => d < utcToday()).sort().pop() ?? null
+          : null;
+      const prev = prevDay ? state.snapshots![categorySlug][prevDay] : {};
       return items.map((item) => {
-        if (item.matches < min) return { ...item, rank: null, tier: null, min_matches: min };
-        const rank = rated.filter((r) => r.score > item.score).length + 1;
-        return { ...item, rank, tier: tierFor(rank, rated.length), min_matches: min };
+        const rank = current.get(item.id) ?? null;
+        return {
+          ...item,
+          rank,
+          tier: rank === null ? null : tierFor(rank, current.size),
+          min_matches: min,
+          prev_rank: prev[item.id] ?? null,
+          prev_day: prevDay,
+        };
       });
     },
 
@@ -204,8 +235,28 @@ export function createMockApi(): Api {
     },
 
     async getAccount() {
-      return { isGuest: true, email: null };
+      return { isGuest: true, email: null, displayName: load().displayName ?? null };
     },
+
+    async setDisplayName(name) {
+      const clean = name.trim().replace(/\s+/g, ' ');
+      if (clean.length < 2 || clean.length > 24) throw new Error('A name must be 2 to 24 characters');
+      const state = load();
+      state.displayName = clean;
+      save(state);
+      return clean;
+    },
+    async listGroups() {
+      return [];
+    },
+    async existingItems(qids) {
+      const ids = new Set(Object.values(load().items).flat().map((i) => i.id));
+      return qids.filter((q) => ids.has(q));
+    },
+    requestItem: demoOnly,
+    createGroup: demoOnly,
+    joinGroup: demoOnly,
+    leaveGroup: demoOnly,
     saveAccountWithEmail: demoOnly,
     logInWithEmail: demoOnly,
     logOut: demoOnly,

@@ -16,7 +16,7 @@ export const TIERS: { tier: Tier; below: number; label: string }[] = [
  * Matches an item needs in a pool before it gets a rank and tier. The server reads these from
  * public.settings (rank_min_matches_global / _user); these copies are the defaults used by mock mode.
  */
-export const RANK_MIN_MATCHES = { global: 10, mine: 3 } as const;
+export const RANK_MIN_MATCHES = { global: 10, mine: 3, group: 5 } as const;
 
 /** rank is 1-based (ties share a rank); total = number of rated items. */
 export function tierFor(rank: number, total: number): Tier {

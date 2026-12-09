@@ -20,6 +20,10 @@ export interface RankedItem extends Item {
   tier: Tier | null;
   /** matches needed in this leaderboard before an item gets a rank */
   min_matches: number;
+  /** rank at the latest daily snapshot before today (global board only); null = not ranked then */
+  prev_rank: number | null;
+  /** day of that snapshot; null = no earlier snapshot (no arrows) */
+  prev_day: string | null;
 }
 
 export interface Matchup {
@@ -38,6 +42,8 @@ export interface VoteStats {
   pair_winner_votes: number;
   winner: ItemTotals;
   loser: ItemTotals;
+  /** what fellow group members picked on this pair (their latest vote) */
+  group_picks?: { name: string; pick: string }[];
 }
 
 export interface VoteResult {
@@ -74,12 +80,35 @@ export interface DailySet {
   streak: Streak;
 }
 
-/** global = everyone's votes; mine = only the current user's votes. */
-export type Board = 'global' | 'mine';
+/** global = everyone's votes; mine = only the current user's votes; group:<id> = that group's members' votes. */
+export type Board = 'global' | 'mine' | `group:${string}`;
+
+export interface GroupMember {
+  name: string;
+  role: 'owner' | 'member';
+  is_me: boolean;
+}
+
+export interface Group {
+  id: string;
+  name: string;
+  invite_code: string;
+  role: 'owner' | 'member';
+  members: GroupMember[];
+}
+
+export interface ItemRequestResult {
+  status: 'added' | 'duplicate' | 'rejected';
+  title?: string;
+  subtitle?: string | null;
+  category?: string;
+  reason?: string;
+}
 
 export interface Account {
   isGuest: boolean;
   email: string | null;
+  displayName: string | null;
 }
 
 export interface Api {
@@ -103,6 +132,17 @@ export interface Api {
   saveAccountWithEmail(email: string): Promise<void>;
   /** Log into an existing account on this device (magic link). */
   logInWithEmail(email: string): Promise<void>;
+  /** Name shown to your groups (2-24 characters). Returns the saved (trimmed) name. */
+  setDisplayName(name: string): Promise<string>;
+  /** Groups need an email account and a display name. */
+  listGroups(): Promise<Group[]>;
+  createGroup(name: string): Promise<void>;
+  joinGroup(inviteCode: string): Promise<{ id: string; name: string }>;
+  leaveGroup(groupId: string): Promise<void>;
+  /** Which of these Wikidata ids are already in the list. */
+  existingItems(qids: string[]): Promise<string[]>;
+  /** Ask the server to add a film / series (it re-checks Wikipedia itself). */
+  requestItem(qid: string): Promise<ItemRequestResult>;
   /** Log out; a fresh guest account is created on the next action. */
   logOut(): Promise<void>;
 }

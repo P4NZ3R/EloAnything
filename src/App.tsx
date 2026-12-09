@@ -4,6 +4,8 @@ import { DEFAULT_CATEGORY, findCategory, rootOf, subcategoriesOf, topCategories 
 import { StreakBadge } from './components/StreakBadge';
 import { AccountPage } from './pages/AccountPage';
 import { DailyPage } from './pages/DailyPage';
+import { JoinPage } from './pages/JoinPage';
+import { SuggestPage } from './pages/SuggestPage';
 import { RankingPage } from './pages/RankingPage';
 import { VotePage } from './pages/VotePage';
 
@@ -69,6 +71,8 @@ export function App() {
           <Route path="/ranking/:category" element={<RankingPage />} />
           <Route path="/daily/:category" element={<DailyPage />} />
           <Route path="/account" element={<AccountPage />} />
+          <Route path="/join/:code" element={<JoinPage />} />
+          <Route path="/suggest" element={<SuggestPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>

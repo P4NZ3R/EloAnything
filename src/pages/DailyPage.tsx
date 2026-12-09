@@ -6,10 +6,9 @@ import { Poster } from '../components/Poster';
 import { api } from '../lib/api';
 import { findCategory } from '../lib/categories';
 import { msUntilNextDay } from '../lib/daily';
-import type { DailyDuel, DailySet, Streak, VoteResult } from '../lib/types';
+import { announceStreak } from '../lib/events';
+import type { DailyDuel, DailySet, VoteResult } from '../lib/types';
 
-/** Tell the header's streak badge about a new streak value. */
-export const announceStreak = (s: Streak) => window.dispatchEvent(new CustomEvent('eloanything:streak', { detail: s }));
 
 function untilNext() {
   const m = Math.ceil(msUntilNextDay() / 60_000);
