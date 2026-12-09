@@ -1,7 +1,9 @@
 import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { api } from './lib/api';
 import { DEFAULT_CATEGORY, findCategory, rootOf, subcategoriesOf, topCategories } from './lib/categories';
+import { StreakBadge } from './components/StreakBadge';
 import { AccountPage } from './pages/AccountPage';
+import { DailyPage } from './pages/DailyPage';
 import { RankingPage } from './pages/RankingPage';
 import { VotePage } from './pages/VotePage';
 
@@ -12,7 +14,7 @@ export function App() {
   const slug = current.slug;
   const root = rootOf(current);
   const subs = subcategoriesOf(root.slug);
-  const showTabs = page === 'vote' || page === 'ranking';
+  const showTabs = page === 'vote' || page === 'ranking' || page === 'daily';
   // keep the ranking's ?board= choice when switching category
   const keep = page === 'ranking' ? search : '';
 
@@ -23,6 +25,9 @@ export function App() {
           Elo<span>Anything</span>
         </NavLink>
         <nav>
+          <NavLink to={`/daily/${slug}`} className={({ isActive }) => `nav-daily${isActive ? ' active' : ''}`}>
+            Daily <StreakBadge />
+          </NavLink>
           <NavLink to={`/vote/${slug}`}>Vote</NavLink>
           <NavLink to={`/ranking/${slug}`}>Ranking</NavLink>
           <NavLink to="/account">Account</NavLink>
@@ -62,6 +67,7 @@ export function App() {
           <Route path="/" element={<Navigate to={`/vote/${DEFAULT_CATEGORY.slug}`} replace />} />
           <Route path="/vote/:category" element={<VotePage />} />
           <Route path="/ranking/:category" element={<RankingPage />} />
+          <Route path="/daily/:category" element={<DailyPage />} />
           <Route path="/account" element={<AccountPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

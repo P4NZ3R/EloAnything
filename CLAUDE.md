@@ -65,14 +65,33 @@ To add items, append rows to
 
 ## Matchmaking (`get_matchup()` in SQL, `src/lib/matchmaking.ts` in TS: keep in sync)
 
-- Item A: fewest `matches` first (newly added items get priority), with a small random jitter.
-- Item B: within **100 ELO** of A when possible (again fewest matches first), else one of the 3 closest.
+- Item A: unranked items first (fewer than `rank_min_matches_global`), then fewest `matches`, with a small random jitter.
+- Item B: within **100 ELO** of A when possible (same ordering), else one of the 3 closest.
+- A user is **never offered a pair they already voted** (since the category's last reset; `vote()` also refuses it).
+  If A has no new opponent, the next A is tried.
 - Items in the user's `user_unseen` list are never picked.
 
 ## Tiers (`elo_tier()` / `item_rankings` view in SQL, `src/lib/tiers.ts` in TS: keep in sync)
 
-Share of rated items strictly above: S < 1%, A < 10%, B < 25%, C < 40%, D < 60%, E < 80%, F rest.
-Ties share rank (and tier). Items with 0 matches have no tier ("Not ranked yet").
+Share of rated items strictly above: S < 2%, A < 10%, B < 25%, C < 40%, D < 60%, E < 80%, F rest.
+Ties share rank (and tier). An item is rated (has rank/tier) once it has `rank_min_matches_global` (10) matches in the
+global pool, `rank_min_matches_user` (3) in a personal pool; fewer = "Not ranked yet".
+
+## Daily duels and streaks (`get_daily` / `vote_daily` in SQL, `src/lib/daily.ts` in TS: keep in sync)
+
+- Every UTC day each category has `daily_duels_per_category` (10) shared duels, the same for everyone. The first visitor
+  of the day creates them in `ensure_daily_duels()` (no scheduled job): items in `md5(day, category, item)` order,
+  then sorted by global score and paired with their neighbour.
+- A duel is done once the user voted that pair (any time since the last reset); duels with a "not seen" item are
+  skipped. Finishing one category's set adds a `daily_completions` row; the streak (`user_streak()`) counts
+  consecutive UTC days and stays alive until today is over.
+- Every vote returns `stats`: the duel's community split (since the last reset) and both items' global totals.
+  The daily list only shows the split of duels the user already voted (no spoilers).
+
+## Settings
+
+`public.settings` (key / integer value) holds tunable rules; change them in the Supabase SQL editor, no deploy needed.
+Clients can read it, not write it. `RANK_MIN_MATCHES` in `src/lib/tiers.ts` mirrors the defaults for mock mode.
 
 ## Accounts and skipping
 

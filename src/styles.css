@@ -335,3 +335,52 @@ main { flex: 1; }
 }
 .board-toggle button:hover { color: var(--text); }
 .board-toggle button.active { background: var(--accent); color: var(--bg); }
+
+/* ---------- streak badge ---------- */
+.streak { margin-left: 4px; font-size: 0.85rem; font-weight: 700; color: var(--accent); }
+.streak--pending { opacity: 0.6; }
+
+/* ---------- post-vote stats ---------- */
+.duel-stats { width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 6px; font-size: 0.9rem; }
+.duel-stats__split { margin: 0; text-align: center; }
+.duel-stats__split strong { color: var(--accent); font-size: 1.05rem; }
+.duel-stats__split small { color: var(--muted); }
+.duel-stats__bar { height: 6px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.duel-stats__bar span { display: block; height: 100%; background: var(--accent); }
+.duel-stats__totals { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; color: var(--muted); font-size: 0.82rem; }
+.duel-stats__totals li { display: flex; justify-content: space-between; gap: 12px; }
+.duel-stats__name { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vote__last { width: 100%; max-width: 560px; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 10px 14px; border-radius: var(--radius); background: var(--surface); }
+.vote__last > small { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; }
+
+/* ---------- daily duels ---------- */
+.daily__sub { margin: -8px 0 0; color: var(--muted); font-size: 0.85rem; text-align: center; }
+.daily__progress { list-style: none; display: flex; gap: 6px; margin: 0; padding: 0; }
+.dot { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--surface-2); }
+.dot--voted { background: var(--up); border-color: var(--up); }
+.dot--skipped { background: var(--surface-2); }
+.dot--current { border-color: var(--accent); transform: scale(1.25); }
+.daily__after { width: 100%; max-width: 560px; display: flex; flex-direction: column; align-items: center; gap: 12px;
+  padding: 12px 14px; border-radius: var(--radius); background: var(--surface); }
+.daily__after .button { border: 0; font: inherit; font-weight: 700; cursor: pointer; }
+.daily__done { width: 100%; max-width: 640px; display: flex; flex-direction: column; gap: 12px; }
+.daily__streak { margin: 0; text-align: center; font-size: 1.15rem; font-weight: 700; }
+.daily__streak small { color: var(--muted); font-weight: 400; }
+.daily__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.daily-row { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; padding: 8px 10px; border-radius: var(--radius); background: var(--surface); }
+.daily-row--skipped { opacity: 0.5; }
+.daily-row__item { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--muted); font-size: 0.9rem; }
+.daily-row__item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.daily-row__item--pick { color: var(--text); font-weight: 700; }
+.daily-row__item--pick .row__thumb { outline: 2px solid var(--up); }
+.daily-row__result { grid-column: 1 / -1; color: var(--muted); font-size: 0.8rem; text-align: center; }
+
+/* four nav links on small phones */
+.topbar nav a { white-space: nowrap; }
+@media (max-width: 480px) {
+  .brand { font-size: 1.05rem; }
+  .topbar nav { gap: 0; }
+  .topbar nav a { padding: 6px 7px; font-size: 0.85rem; }
+  .streak { margin-left: 2px; font-size: 0.75rem; }
+}

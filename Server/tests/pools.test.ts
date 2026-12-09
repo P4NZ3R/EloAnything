@@ -7,6 +7,9 @@ const POOLS_MIGRATION = '20261209000001_pools_vote_log.sql';
 const U1 = '00000000-0000-0000-0000-000000000001';
 const U2 = '00000000-0000-0000-0000-000000000002';
 const U3 = '00000000-0000-0000-0000-000000000003';
+// enough items that nobody runs out of new pairs (a user never votes the same pair twice)
+const FILMS = 30;
+const SERIES = 16;
 
 interface Matchup {
   matchup_id: string;
@@ -28,8 +31,8 @@ const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31);
 
 async function seedData(db: Db) {
   await db.exec(`insert into auth.users (id) values ('${U1}'), ('${U2}'), ('${U3}');`);
-  const films = Array.from({ length: 14 }, (_, i) => `('Film ${i}', 'F${i}')`).join(',');
-  const series = Array.from({ length: 5 }, (_, i) => `('Series ${i}', 'S${i}')`).join(',');
+  const films = Array.from({ length: FILMS }, (_, i) => `('Film ${i}', 'F${i}')`).join(',');
+  const series = Array.from({ length: SERIES }, (_, i) => `('Series ${i}', 'S${i}')`).join(',');
   await db.exec(`
     insert into items (category_id, title, external_id)
     select (select id from categories where slug = 'films'), t, e from (values ${films}) v(t, e);
@@ -146,14 +149,15 @@ describe('pools', () => {
   });
 
   test('item_rankings shows the global pool, unrated items at 1000', async () => {
-    const { rows } = await db.query<{ id: string; score: number; matches: number; rank: number | null }>(
-      `select id, score, matches, rank from item_rankings where category_slug = 'films'`,
+    const { rows } = await db.query<{ id: string; score: number; matches: number; rank: number | null; min_matches: number }>(
+      `select id, score, matches, rank, min_matches from item_rankings where category_slug = 'films'`,
     );
-    expect(rows).toHaveLength(14);
+    expect(rows).toHaveLength(FILMS);
     const g = await poolScores(db, 'films', 'global');
     for (const r of rows) {
       expect(r.score).toBe(g.get(r.id)?.score ?? 1000);
-      expect(r.rank === null).toBe(r.matches === 0);
+      expect(r.min_matches).toBe(10);
+      expect(r.rank === null).toBe(r.matches < 10);
     }
   });
 
@@ -226,7 +230,7 @@ describe('security', () => {
     );
     expect(asU1.rows.map((r) => r.user_id).sort()).toEqual([null, U1].sort());
     const ranking = await asAnon(db, (tx) => tx.query(`select 1 from item_rankings where category_slug = 'films'`));
-    expect(ranking.rows.length).toBe(14);
+    expect(ranking.rows.length).toBe(FILMS);
   });
 
   test('clients cannot write scores or run recompute / reset / elo_apply', async () => {
@@ -261,23 +265,25 @@ describe('my_item_rankings (personal leaderboard)', () => {
     await castVotes(db, 60, [U1, U2], ['films']);
   });
 
-  type Row = { id: string; score: number; matches: number; wins: number; rank: number | null; tier: string | null };
+  type Row = { id: string; score: number; matches: number; wins: number; rank: number | null; tier: string | null; min_matches: number };
   const mine = (user: string, slug = 'films') =>
     asUser(db, user, async (tx) =>
-      (await tx.query<Row>(`select id, score, matches, wins, rank, tier from my_item_rankings where category_slug = $1`, [slug])).rows,
+      (await tx.query<Row>(`select id, score, matches, wins, rank, tier, min_matches from my_item_rankings where category_slug = $1`, [slug])).rows,
     );
 
   test("shows the signed-in user's own pool, ranked", async () => {
     for (const user of [U1, U2]) {
       const rows = await mine(user);
-      expect(rows).toHaveLength(14);
+      expect(rows).toHaveLength(FILMS);
       const own = await poolScores(db, 'films', 'user', user);
-      const rated = rows.filter((r) => r.matches > 0);
+      const rated = rows.filter((r) => r.matches >= 3);
+      expect(rated.length).toBeGreaterThan(0);
       for (const r of rows) {
         const s = own.get(r.id);
         expect(r.score).toBe(s?.score ?? 1000);
         expect(r.matches).toBe(s?.matches ?? 0);
-        expect(r.rank === null).toBe(r.matches === 0);
+        expect(r.min_matches).toBe(3);
+        expect(r.rank === null).toBe(r.matches < 3);
         if (r.rank !== null) expect(r.rank).toBe(rated.filter((o) => o.score > r.score).length + 1);
       }
       expect(rows.reduce((sum, r) => sum + r.score - 1000, 0)).toBe(0);
@@ -287,7 +293,7 @@ describe('my_item_rankings (personal leaderboard)', () => {
 
   test('a user with no votes sees every item at 1000, not ranked', async () => {
     const rows = await mine(U3);
-    expect(rows).toHaveLength(14);
+    expect(rows).toHaveLength(FILMS);
     expect(rows.every((r) => r.score === 1000 && r.rank === null && r.tier === null)).toBe(true);
   });
 
@@ -307,10 +313,93 @@ describe('my_item_rankings (personal leaderboard)', () => {
     const ids = (await mine(U3)).map((r) => r.id);
     expect(ids).toContain(voted);
     expect(ids).not.toContain(fresh);
-    expect(ids).toHaveLength(13);
+    expect(ids).toHaveLength(FILMS - 1);
   });
 
   test('guests without a session cannot read it', async () => {
     await expect(asAnon(db, (tx) => tx.query('select 1 from my_item_rankings'))).rejects.toThrow();
+  });
+});
+
+describe('rank rules and pairs', () => {
+  const smallDb = async (films: number) => {
+    const db = await createDb();
+    await db.exec(`insert into auth.users (id) values ('${U1}'), ('${U2}');`);
+    const rows = Array.from({ length: films }, (_, i) => `('Film ${i}', 'F${i}')`).join(',');
+    await db.exec(`insert into items (category_id, title, external_id)
+                   select (select id from categories where slug = 'films'), t, e from (values ${rows}) v(t, e);`);
+    return db;
+  };
+  const matchup = (db: Db, user: string) =>
+    asUser(db, user, async (tx) => (await tx.query<{ m: Matchup }>(`select get_matchup('films') as m`)).rows[0].m);
+  const pairOf = (m: Matchup) => m.items.map((i) => i.id).sort().join('|');
+
+  test('a user is never offered a pair twice, and runs out after every pair', async () => {
+    const db = await smallDb(5); // 10 pairs
+    const seen = new Set<string>();
+    for (let i = 0; i < 10; i++) {
+      const m = await matchup(db, U1);
+      expect(seen.has(pairOf(m))).toBe(false);
+      seen.add(pairOf(m));
+      await asUser(db, U1, (tx) => tx.query('select vote($1, $2)', [m.matchup_id, m.items[0].id]));
+    }
+    await expect(matchup(db, U1)).rejects.toThrow(/No new pairs left/);
+    // another user still gets pairs
+    expect((await matchup(db, U2)).items).toHaveLength(2);
+  });
+
+  test('voting the same pair twice is refused, even through two open matchups', async () => {
+    const db = await smallDb(2);
+    const m1 = await matchup(db, U1);
+    const m2 = await matchup(db, U1);
+    expect(pairOf(m1)).toBe(pairOf(m2));
+    await asUser(db, U1, (tx) => tx.query('select vote($1, $2)', [m1.matchup_id, m1.items[0].id]));
+    await expect(
+      asUser(db, U1, (tx) => tx.query('select vote($1, $2)', [m2.matchup_id, m2.items[0].id])),
+    ).rejects.toThrow(/already voted this pair/);
+  });
+
+  test('a reset makes earlier pairs available again', async () => {
+    const db = await smallDb(2);
+    const m = await matchup(db, U1);
+    await asUser(db, U1, (tx) => tx.query('select vote($1, $2)', [m.matchup_id, m.items[0].id]));
+    await expect(matchup(db, U1)).rejects.toThrow(/No new pairs left/);
+    await db.query(`select reset_scores('films')`);
+    expect((await matchup(db, U1)).items).toHaveLength(2);
+  });
+
+  test('two votes issued on the same old scores are applied on the latest scores', async () => {
+    const db = await smallDb(3);
+    const m1 = await matchup(db, U1); // both matchups show every item at 1000
+    const m2 = await matchup(db, U2);
+    const shared = m1.items.find((i) => m2.items.some((j) => j.id === i.id))!.id;
+    const r1 = await asUser(db, U1, async (tx) => (await tx.query<{ r: VoteResult }>('select vote($1, $2) as r', [m1.matchup_id, shared])).rows[0].r);
+    const r2 = await asUser(db, U2, async (tx) => (await tx.query<{ r: VoteResult }>('select vote($1, $2) as r', [m2.matchup_id, shared])).rows[0].r);
+    expect(r1.winner_score).toBe(1000 + r1.delta);
+    expect(r2.winner_score).toBe(r1.winner_score + r2.delta); // not 1000 + delta: second vote saw the first
+    expect(r2.delta).toBeLessThan(r1.delta); // the favourite gains less
+    expect(await violations(db)).toEqual([]);
+  });
+
+  test('the rank threshold is a server setting, and tier S is the top 2%', async () => {
+    const db = await smallDb(3);
+    const m = await matchup(db, U1);
+    await asUser(db, U1, (tx) => tx.query('select vote($1, $2)', [m.matchup_id, m.items[0].id]));
+    const ranked = async () =>
+      (await db.query<{ n: number }>(`select count(rank)::int as n from item_rankings where category_slug = 'films'`)).rows[0].n;
+    expect(await ranked()).toBe(0);
+    await db.exec(`update settings set value = 1 where key = 'rank_min_matches_global'`);
+    expect(await ranked()).toBe(2);
+    const tiers = (await db.query<{ t: string }>(`select elo_tier(r, 100) as t from generate_series(1, 100) r`)).rows.map((r) => r.t);
+    expect(tiers.filter((t) => t === 'S')).toHaveLength(2);
+    expect(tiers.filter((t) => t === 'A')).toHaveLength(8);
+  });
+
+  test('clients can read settings but not change them', async () => {
+    const db = await smallDb(2);
+    const read = await asAnon(db, (tx) => tx.query('select key from settings'));
+    expect(read.rows.length).toBeGreaterThanOrEqual(2);
+    await expect(asUser(db, U1, (tx) => tx.query(`update settings set value = 0`))).rejects.toThrow();
+    await expect(asUser(db, U1, (tx) => tx.query(`insert into settings values ('x', 1)`))).rejects.toThrow();
   });
 });

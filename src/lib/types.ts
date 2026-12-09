@@ -18,11 +18,26 @@ export interface RankedItem extends Item {
   /** null while the item has no matches yet */
   rank: number | null;
   tier: Tier | null;
+  /** matches needed in this leaderboard before an item gets a rank */
+  min_matches: number;
 }
 
 export interface Matchup {
   matchup_id: string;
   items: [Item, Item];
+}
+
+export interface ItemTotals {
+  matches: number;
+  wins: number;
+}
+
+/** How everyone voted on this exact pair (since the last reset) and both items' global totals, after the vote. */
+export interface VoteStats {
+  pair_votes: number;
+  pair_winner_votes: number;
+  winner: ItemTotals;
+  loser: ItemTotals;
 }
 
 export interface VoteResult {
@@ -32,6 +47,31 @@ export interface VoteResult {
   k: number;
   winner_score: number;
   loser_score: number;
+  stats: VoteStats;
+}
+
+export interface Streak {
+  current: number;
+  best: number;
+  today_done: boolean;
+}
+
+export interface DailyDuel {
+  slot: number;
+  items: [Item, Item];
+  /** skipped = you marked one of the two as not seen */
+  status: 'pending' | 'voted' | 'skipped';
+  my_pick: string | null;
+  /** only once you voted it (no spoilers) */
+  stats: VoteStats | null;
+}
+
+export interface DailySet {
+  /** UTC day, YYYY-MM-DD */
+  day: string;
+  duels: DailyDuel[];
+  done: boolean;
+  streak: Streak;
 }
 
 /** global = everyone's votes; mine = only the current user's votes. */
@@ -47,6 +87,11 @@ export interface Api {
   getMatchup(categorySlug: string): Promise<Matchup>;
   vote(matchupId: string, winnerId: string): Promise<VoteResult>;
   getLeaderboard(categorySlug: string, board?: Board): Promise<RankedItem[]>;
+
+  /** Today's shared duels (same for everyone, new set at midnight UTC). */
+  getDaily(categorySlug: string): Promise<DailySet>;
+  voteDaily(categorySlug: string, slot: number, winnerId: string): Promise<{ vote: VoteResult; daily: DailySet }>;
+  getStreak(): Promise<Streak>;
 
   /** "Haven't seen it": never show this item to the current user again. */
   markUnseen(itemId: string): Promise<void>;

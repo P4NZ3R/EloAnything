@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
+import { DuelStats } from '../components/DuelStats';
 import { ItemCard, type Reveal } from '../components/ItemCard';
 import { api } from '../lib/api';
 import { findCategory } from '../lib/categories';
-import type { Matchup, VoteResult } from '../lib/types';
+import type { Item, Matchup, VoteResult } from '../lib/types';
 
 const REVEAL_MS = 1100;
 
@@ -20,6 +21,8 @@ export function VotePage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [votes, setVotes] = useState(0);
+  /** the previous duel and its result, shown under the next one */
+  const [last, setLast] = useState<{ result: VoteResult; winner: Item; loser: Item } | null>(null);
   const next = useRef<Promise<Matchup> | null>(null);
 
   const fetchNext = useCallback(() => {
@@ -67,6 +70,8 @@ export function VotePage() {
         const r = await api.vote(matchup.matchup_id, winnerId);
         setResult(r);
         setVotes((v) => v + 1);
+        const byId = (id: string) => matchup.items.find((i) => i.id === id)!;
+        setLast({ result: r, winner: byId(r.winner_id), loser: byId(r.loser_id) });
         setTimeout(() => void advance(), REVEAL_MS);
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));
@@ -145,6 +150,13 @@ export function VotePage() {
         </div>
       ) : (
         !error && <div className="duel duel--loading" aria-busy="true" />
+      )}
+
+      {last && (
+        <div className="vote__last">
+          <small>Your last duel</small>
+          <DuelStats stats={last.result.stats} winner={last.winner} loser={last.loser} />
+        </div>
       )}
 
       <p className="vote__footer">

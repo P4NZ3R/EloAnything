@@ -1,7 +1,12 @@
 // Keep in sync with public.get_matchup() in Server/supabase/migrations (latest version).
 
+import { RANK_MIN_MATCHES } from './tiers';
+
 export const MATCH_RANGE = 100;
 const JITTER = 3;
+
+/** Order-independent key of a pair, e.g. for the set of pairs a user already voted. */
+export const pairKey = (x: string, y: string) => (x < y ? `${x}|${y}` : `${y}|${x}`);
 
 export interface Candidate {
   id: string;
@@ -9,30 +14,36 @@ export interface Candidate {
   matches: number;
 }
 
-function byFewestMatches<T extends Candidate>(items: T[], rnd: () => number): T | undefined {
+/** Unranked items first, then fewest matches (with jitter). */
+function priorityOrder<T extends Candidate>(items: T[], rnd: () => number, minMatches: number): T[] {
   return items
-    .map((item) => ({ item, key: item.matches + rnd() * JITTER }))
-    .sort((x, y) => x.key - y.key)[0]?.item;
+    .map((item) => ({ item, ranked: item.matches >= minMatches ? 1 : 0, key: item.matches + rnd() * JITTER }))
+    .sort((x, y) => x.ranked - y.ranked || x.key - y.key)
+    .map((x) => x.item);
 }
 
 /**
- * A: fewest matches first (newly added items get priority), with a little jitter.
- * B: within MATCH_RANGE ELO of A when possible, again preferring fewer matches;
- *    otherwise one of the 3 closest scores.
+ * A: unranked items first, then fewest matches (newly added items get priority), with a little jitter.
+ * B: an item the user has not compared with A yet; within MATCH_RANGE ELO of A when possible (same ordering),
+ *    otherwise one of the 3 closest scores. If A has no opponent left, the next A is tried.
  */
-export function pickPair<T extends Candidate>(eligible: T[], rnd: () => number = Math.random): [T, T] | null {
-  const a = byFewestMatches(eligible, rnd);
-  if (!a) return null;
-  const others = eligible.filter((i) => i.id !== a.id);
-
-  let b = byFewestMatches(
-    others.filter((i) => Math.abs(i.score - a.score) <= MATCH_RANGE),
-    rnd,
-  );
-  if (!b) {
-    const nearest = [...others].sort((x, y) => Math.abs(x.score - a.score) - Math.abs(y.score - a.score)).slice(0, 3);
-    b = nearest[Math.floor(rnd() * nearest.length)];
+export function pickPair<T extends Candidate>(
+  eligible: T[],
+  rnd: () => number = Math.random,
+  { voted = new Set<string>(), minMatches = RANK_MIN_MATCHES.global }: { voted?: Set<string>; minMatches?: number } = {},
+): [T, T] | null {
+  for (const a of priorityOrder(eligible, rnd, minMatches)) {
+    const others = eligible.filter((i) => i.id !== a.id && !voted.has(pairKey(a.id, i.id)));
+    let b = priorityOrder(
+      others.filter((i) => Math.abs(i.score - a.score) <= MATCH_RANGE),
+      rnd,
+      minMatches,
+    )[0];
+    if (!b) {
+      const nearest = [...others].sort((x, y) => Math.abs(x.score - a.score) - Math.abs(y.score - a.score)).slice(0, 3);
+      b = nearest[Math.floor(rnd() * nearest.length)];
+    }
+    if (b) return rnd() < 0.5 ? [a, b] : [b, a];
   }
-  if (!b) return null;
-  return rnd() < 0.5 ? [a, b] : [b, a];
+  return null;
 }

@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import type { Api, ItemInfo, Matchup, RankedItem, VoteResult } from './types';
+import type { Api, DailySet, ItemInfo, Matchup, RankedItem, Streak, VoteResult } from './types';
 
 export function createSupabaseApi(url: string, anonKey: string): Api {
   const db = createClient(url, anonKey);
@@ -43,13 +43,40 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
       if (board === 'mine') await ensureUser();
       const { data, error } = await db
         .from(board === 'mine' ? 'my_item_rankings' : 'item_rankings')
-        .select('id, title, subtitle, image_url, score, matches, wins, rank, tier')
+        .select('id, title, subtitle, image_url, score, matches, wins, rank, tier, min_matches')
         .eq('category_slug', categorySlug)
         .order('score', { ascending: false })
         .order('title', { ascending: true })
         .limit(1000);
       if (error) throw new Error(error.message);
       return (data ?? []) as RankedItem[];
+    },
+
+    async getDaily(categorySlug) {
+      await ensureUser();
+      const { data, error } = await db.rpc('get_daily', { p_category_slug: categorySlug });
+      if (error) throw new Error(error.message);
+      return data as DailySet;
+    },
+
+    async voteDaily(categorySlug, slot, winnerId) {
+      await ensureUser();
+      const { data, error } = await db.rpc('vote_daily', {
+        p_category_slug: categorySlug,
+        p_slot: slot,
+        p_winner_id: winnerId,
+      });
+      if (error) throw new Error(error.message);
+      return data as { vote: VoteResult; daily: DailySet };
+    },
+
+    async getStreak() {
+      // no session yet = never voted: don't create a guest account just to show the badge
+      const { data: session } = await db.auth.getSession();
+      if (!session.session) return { current: 0, best: 0, today_done: false };
+      const { data, error } = await db.rpc('my_streak');
+      if (error) throw new Error(error.message);
+      return data as Streak;
     },
 
     async markUnseen(itemId) {

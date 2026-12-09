@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { MATCH_RANGE, pickPair } from './matchmaking';
+import { MATCH_RANGE, pairKey, pickPair } from './matchmaking';
 import { tierFor } from './tiers';
+import { pickDailyPairs, streakFrom } from './daily';
 
 describe('tiers', () => {
   it('splits 100 items into the agreed percentiles', () => {
     const tiers = Array.from({ length: 100 }, (_, i) => tierFor(i + 1, 100));
     const count = (t: string) => tiers.filter((x) => x === t).length;
-    expect(count('S')).toBe(1);
-    expect(count('A')).toBe(9);
+    expect(count('S')).toBe(2);
+    expect(count('A')).toBe(8);
     expect(count('B')).toBe(15);
     expect(count('C')).toBe(15);
     expect(count('D')).toBe(20);
@@ -53,5 +54,47 @@ describe('matchmaking', () => {
 
   it('returns null with fewer than two items', () => {
     expect(pickPair([{ id: 'x', score: 1000, matches: 0 }])).toBeNull();
+  });
+});
+
+describe('matchmaking rules (threshold, no repeated pairs)', () => {
+  it('puts unranked items first even when a ranked one has fewer matches in range', () => {
+    const items = [
+      { id: 'ranked', score: 1000, matches: 10 },
+      { id: 'unranked', score: 1000, matches: 9 },
+      { id: 'other', score: 1000, matches: 30 },
+    ];
+    for (let n = 0; n < 30; n++) expect(pickPair(items, Math.random, { minMatches: 10 })!.map((i) => i.id)).toContain('unranked');
+  });
+
+  it('never returns a pair already voted, and moves on to the next A', () => {
+    const items = [
+      { id: 'a', score: 1000, matches: 0 },
+      { id: 'b', score: 1000, matches: 5 },
+      { id: 'c', score: 1000, matches: 6 },
+    ];
+    const voted = new Set([pairKey('a', 'b'), pairKey('a', 'c')]);
+    for (let n = 0; n < 30; n++) expect(pickPair(items, Math.random, { voted })!.map((i) => i.id).sort()).toEqual(['b', 'c']);
+    voted.add(pairKey('c', 'b'));
+    expect(pickPair(items, Math.random, { voted })).toBeNull();
+  });
+});
+
+describe('daily helpers (mirror of user_streak / ensure_daily_duels)', () => {
+  it('streak: consecutive days, alive until today is over, keeps the best', () => {
+    const days = ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-07', '2026-12-08'];
+    expect(streakFrom(days, '2026-12-09')).toEqual({ current: 2, best: 4, today_done: false });
+    expect(streakFrom([...days, '2026-12-09'], '2026-12-09')).toEqual({ current: 3, best: 4, today_done: true });
+    expect(streakFrom(days, '2026-12-10')).toEqual({ current: 0, best: 4, today_done: false });
+  });
+
+  it('daily pairs: 10 deterministic pairs of 20 different items, neighbours by score', () => {
+    const items = Array.from({ length: 50 }, (_, i) => ({ id: `i${i}`, score: 1000 + i * 7 }));
+    const pairs = pickDailyPairs(items, '2026-12-09films');
+    expect(pairs).toHaveLength(10);
+    expect(new Set(pairs.flat().map((i) => i.id)).size).toBe(20);
+    expect(pickDailyPairs(items, '2026-12-09films')).toEqual(pairs);
+    expect(pickDailyPairs(items, '2026-12-10films')).not.toEqual(pairs);
+    for (const [a, b] of pairs) expect(a.score).toBeLessThanOrEqual(b.score);
   });
 });

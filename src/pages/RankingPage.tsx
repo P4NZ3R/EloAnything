@@ -17,9 +17,11 @@ function Row({ item }: { item: RankedItem }) {
         {item.subtitle && <small>{item.subtitle}</small>}
       </span>
       <span className="row__stats">
-        {item.matches > 0
-          ? `${item.wins}–${item.matches - item.wins} · ${Math.round((item.wins / item.matches) * 100)}%`
-          : 'no votes yet'}
+        {item.matches === 0
+          ? 'no votes yet'
+          : item.rank === null
+            ? `${item.matches} / ${item.min_matches} matches`
+            : `${item.wins}–${item.matches - item.wins} · ${Math.round((item.wins / item.matches) * 100)}%`}
       </span>
       <span className="row__score">{item.score}</span>
     </li>
@@ -111,7 +113,9 @@ export function RankingPage() {
           <h2 className="tier-group__head">
             <span className="tier tier--none">?</span>
             <span>Not ranked yet</span>
-            <small>{unrated.length}</small>
+            <small>
+              {unrated.length} · needs {unrated[0].min_matches} matches
+            </small>
           </h2>
           <ol className="ranking__list">
             {unrated.map((item) => (
