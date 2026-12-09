@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import type { Api, Item, Matchup, RankedItem, VoteResult } from './types';
+import type { Api, ItemInfo, Matchup, RankedItem, VoteResult } from './types';
 
 export function createSupabaseApi(url: string, anonKey: string): Api {
   const db = createClient(url, anonKey);
@@ -63,12 +63,12 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
       await ensureUser();
       const { data, error } = await db
         .from('user_unseen')
-        .select('created_at, items!inner(id, title, subtitle, image_url, score, matches, categories!inner(slug))')
+        .select('created_at, items!inner(id, title, subtitle, image_url, categories!inner(slug))')
         .eq('items.categories.slug', categorySlug)
         .order('created_at', { ascending: false });
       if (error) throw new Error(error.message);
       return (data ?? []).map((row) => {
-        const { categories: _c, ...item } = row.items as unknown as Item & { categories: unknown };
+        const { categories: _c, ...item } = row.items as unknown as ItemInfo & { categories: unknown };
         return item;
       });
     },

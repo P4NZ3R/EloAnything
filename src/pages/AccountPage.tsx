@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Poster } from '../components/Poster';
 import { api } from '../lib/api';
 import { CATEGORIES } from '../lib/categories';
-import type { Account, Item } from '../lib/types';
+import type { Account, ItemInfo } from '../lib/types';
 
 function EmailForm({ label, button, onSubmit }: { label: string; button: string; onSubmit: (email: string) => Promise<void> }) {
   const [email, setEmail] = useState('');
@@ -36,7 +36,7 @@ function EmailForm({ label, button, onSubmit }: { label: string; button: string;
 
 export function AccountPage() {
   const [account, setAccount] = useState<Account | null>(null);
-  const [unseen, setUnseen] = useState<Record<string, Item[]> | null>(null);
+  const [unseen, setUnseen] = useState<Record<string, ItemInfo[]> | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(() => {

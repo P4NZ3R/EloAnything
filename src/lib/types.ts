@@ -1,10 +1,14 @@
 import type { Tier } from './tiers';
 
-export interface Item {
+/** What an item is, without a score (scores belong to a leaderboard). */
+export interface ItemInfo {
   id: string;
   title: string;
   subtitle: string | null;
   image_url: string | null;
+}
+
+export interface Item extends ItemInfo {
   score: number;
   matches: number;
 }
@@ -43,7 +47,7 @@ export interface Api {
 
   /** "Haven't seen it": never show this item to the current user again. */
   markUnseen(itemId: string): Promise<void>;
-  listUnseen(categorySlug: string): Promise<Item[]>;
+  listUnseen(categorySlug: string): Promise<ItemInfo[]>;
   restoreUnseen(itemId: string): Promise<void>;
 
   getAccount(): Promise<Account>;

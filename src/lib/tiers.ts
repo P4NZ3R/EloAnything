@@ -1,4 +1,4 @@
-// Keep in sync with public.elo_tier() in supabase/migrations/0002_*.sql.
+// Keep in sync with public.elo_tier() in Server/supabase/migrations.
 
 export type Tier = 'S' | 'A' | 'B' | 'C' | 'D' | 'E' | 'F';
 

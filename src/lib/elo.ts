@@ -1,4 +1,4 @@
-// Keep in sync with supabase/migrations/0001_init.sql (elo_item_k + vote()).
+// Keep in sync with public.elo_item_k() + public.elo_apply() in Server/supabase/migrations.
 
 export const INITIAL_SCORE = 1000;
 

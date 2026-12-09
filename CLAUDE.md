@@ -18,7 +18,9 @@ Every item has an ELO score; the first category is **films**, more subjects come
 
 - `npm run dev` – local dev server (http://localhost:5173)
 - `npm run build` – type-check + production build into `dist/`
-- `npm test` – unit tests (vitest), includes the ELO zero-sum invariant
+- `npm test` – unit tests (vitest): ELO rules in TS, plus `Server/tests/*.test.ts`, which run every migration on an
+  in-process Postgres (PGlite, Supabase auth/roles stubbed in `Server/tests/db.ts`) and check votes, pools,
+  SQL ELO = TS ELO, recompute, reset and RLS. Add a test there for every schema change.
 - `npm run import:films -- --limit 300` – import the most widespread films from Wikidata with Wikipedia posters (`--dry-run` to preview without Supabase)
 - `npm run import:list` – match `data/titles.csv` (CSV `Title,Type,Year`; Type = Film/Series, Year optional) to Wikidata, fetch posters, write `src/data/seed.json` (demo data) and `data/match-report.md` (rows to check); add `--supabase` to also insert into the DB
 - `npm run db:seed` – insert the items of `src/data/seed.json` into Supabase (new items only, scores untouched)
@@ -28,21 +30,34 @@ Without `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` the app runs in **mock mo
 (`src/lib/mockApi.ts`, items from `src/data/seed.json`, votes in localStorage) so the UI can be developed offline.
 
 Categories: `films` and `series` (`src/lib/categories.ts` + `public.categories`). Categories can be nested
-(`parent` in TS, `parent_id` in SQL): every category, top-level or sub, is a **separate voting pool** with its own
+(`parent` in TS, `parent_id` in SQL): every category, top-level or sub, has its **own pools** (see below) with their own
 scores and ranking. The UI shows top-level tabs and, when the selected one has children, a row of subcategory tabs.
 To add items, append rows to
 `data/titles.csv` and rerun `npm run import:list` (existing demo votes are kept; new items start at 1000).
 
+## Votes, pools and scores
+
+- `votes` is the **source of truth** (who voted, pair, winner, order). Never delete votes.
+- A **pool** is one leaderboard of a category: `global` (all votes) or `user` (one person's votes); groups come
+  later. One vote updates every pool `pools_for_vote()` returns; the replay uses `pool_counts_vote()`: keep them in agreement.
+- `pool_scores` is a **cache** of each pool's ELO, updated by `vote()`. A missing row = 1000 / 0 matches.
+- `recompute_scores([slug])` rebuilds every pool from the vote log with the current formula. A migration that
+  changes the ELO formula must end with `select public.recompute_scores();` (that is how changes become retroactive).
+- `reset_scores(slug)`: the user's **manual** reset, run by hand in the Supabase SQL editor only. It adds a
+  `score_resets` marker (votes are kept; earlier votes stop counting) and empties the category's pools.
+  Never schedule it. recompute/reset/elo_apply are not callable by clients.
+- Matchmaking and `item_rankings` use the global pool.
+
 ## ELO rules (do not break these)
 
-- A new item always starts at **1000** (enforced by a DB trigger).
-- **Zero-sum invariant:** `sum(score) == count(items) * 1000` per category, always.
+- A new item always starts at **1000** (implicitly: no `pool_scores` row yet).
+- **Zero-sum invariant:** `sum(score - 1000) == 0` per pool, always (`elo_invariant_violations` must stay empty).
   - Each match uses ONE K for both items: `K_match = round((K(a.matches) + K(b.matches)) / 2)`.
   - Per-item K (dynamic): `< 10` matches → 48, `< 30` → 32, otherwise 16.
   - `delta = max(1, round(K_match * (1 - E_winner)))`, winner `+delta`, loser `-delta` (integers, no drift).
   - Deleting an item would break the invariant: never hard-delete scored items; deactivate instead (`active = false`).
-- ELO is computed **server-side only**, in the Postgres function `public.vote()`. Clients cannot write
-  `items` directly (RLS). The TS copy in `src/lib/elo.ts` exists for mock mode and tests and must stay
+- ELO is computed **server-side only**, in `public.elo_apply()` (called by `vote()` and the replay). Clients cannot
+  write scores (RLS). The TS copy in `src/lib/elo.ts` exists for mock mode and tests and must stay
   in sync with the SQL.
 - A vote must reference a **matchup** issued by `public.get_matchup()` to the same user; each matchup
   can be voted once and expires after 1 hour. This stops clients voting arbitrary pairs or replaying votes.
@@ -83,3 +98,13 @@ Posters come from **Wikipedia's REST API** (lead image of the film article), fil
 
 - You may read git (status, log, diff) and commit locally when asked.
 - **Never push** (`git push` in any form) and never change remotes. The user pushes manually.
+- Remote: GitHub `P4NZ3R/EloAnything`. Work on `dev`; `main` is production.
+
+## Deploys (cost money: ask only when strictly necessary)
+
+- A push to `main` triggers a **Netlify build** (uses the user's build credits) and the **Supabase GitHub
+  integration** (applies new migrations in `Server/supabase/migrations`).
+- Batch work on `dev` and test locally first (`npm run dev` talks to the real Supabase when `.env` is set).
+- Only ask the user to push/merge to `main` when a change must be live (a user-visible fix or feature, or a
+  migration the live site needs). Never for docs-only, scripts-only or refactor-only changes; say so instead and
+  let those wait for the next real deploy.

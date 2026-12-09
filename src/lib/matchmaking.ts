@@ -1,4 +1,4 @@
-// Keep in sync with public.get_matchup() in supabase/migrations/0002_*.sql.
+// Keep in sync with public.get_matchup() in Server/supabase/migrations (latest version).
 
 export const MATCH_RANGE = 100;
 const JITTER = 3;

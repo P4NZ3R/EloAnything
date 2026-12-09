@@ -1,0 +1,254 @@
+// Database tests for the pools / vote log migration, run on a real Postgres (PGlite).
+import { beforeAll, describe, expect, test } from 'vitest';
+import { eloDelta, INITIAL_SCORE } from '../../src/lib/elo';
+import { applyMigrations, asAnon, asUser, createDb, type Db } from './db';
+
+const POOLS_MIGRATION = '20261209000001_pools_vote_log.sql';
+const U1 = '00000000-0000-0000-0000-000000000001';
+const U2 = '00000000-0000-0000-0000-000000000002';
+const U3 = '00000000-0000-0000-0000-000000000003';
+
+interface Matchup {
+  matchup_id: string;
+  items: { id: string; score: number; matches: number }[];
+}
+interface VoteResult {
+  winner_id: string;
+  loser_id: string;
+  delta: number;
+  k: number;
+  winner_score: number;
+  loser_score: number;
+}
+type Scores = Map<string, { score: number; matches: number; wins: number }>;
+
+// Deterministic "random" picks so a failure is reproducible.
+let seed = 42;
+const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31);
+
+async function seedData(db: Db) {
+  await db.exec(`insert into auth.users (id) values ('${U1}'), ('${U2}'), ('${U3}');`);
+  const films = Array.from({ length: 14 }, (_, i) => `('Film ${i}', 'F${i}')`).join(',');
+  const series = Array.from({ length: 5 }, (_, i) => `('Series ${i}', 'S${i}')`).join(',');
+  await db.exec(`
+    insert into items (category_id, title, external_id)
+    select (select id from categories where slug = 'films'), t, e from (values ${films}) v(t, e);
+    insert into items (category_id, title, external_id)
+    select (select id from categories where slug = 'series'), t, e from (values ${series}) v(t, e);
+  `);
+}
+
+async function castVote(db: Db, user: string, slug: string): Promise<VoteResult> {
+  return asUser(db, user, async (tx) => {
+    const m = (await tx.query<{ m: Matchup }>('select get_matchup($1) as m', [slug])).rows[0].m;
+    const winner = m.items[rnd() < 0.5 ? 0 : 1].id;
+    return (await tx.query<{ r: VoteResult }>('select vote($1, $2) as r', [m.matchup_id, winner])).rows[0].r;
+  });
+}
+
+async function castVotes(db: Db, n: number, users = [U1, U2, U3], slugs = ['films', 'series']) {
+  for (let i = 0; i < n; i++) await castVote(db, users[i % users.length], slugs[Math.floor(rnd() * slugs.length)]);
+}
+
+/** Scores of one pool as stored in pool_scores. */
+async function poolScores(db: Db, slug: string, kind: 'global' | 'user', user?: string): Promise<Scores> {
+  const { rows } = await db.query<{ item_id: string; score: number; matches: number; wins: number }>(
+    `select s.item_id, s.score, s.matches, s.wins from pool_scores s
+       join pools p on p.id = s.pool_id join categories c on c.id = p.category_id
+      where c.slug = $1 and p.kind = $2 and p.user_id is not distinct from $3::uuid`,
+    [slug, kind, user ?? null],
+  );
+  return new Map(rows.map((r) => [r.item_id, { score: r.score, matches: r.matches, wins: r.wins }]));
+}
+
+/** The same pool computed in TypeScript (src/lib/elo.ts) from the vote log. */
+async function replayInTs(db: Db, slug: string, user?: string): Promise<Scores> {
+  const { rows } = await db.query<{ winner_id: string; loser_id: string }>(
+    `select v.winner_id, v.loser_id from votes v join categories c on c.id = v.category_id
+      where c.slug = $1 and ($2::uuid is null or v.user_id = $2::uuid)
+        and v.id > coalesce((select max(after_vote_id) from score_resets r where r.category_id = c.id), 0)
+      order by v.id`,
+    [slug, user ?? null],
+  );
+  const s: Scores = new Map();
+  const get = (id: string) => {
+    if (!s.has(id)) s.set(id, { score: INITIAL_SCORE, matches: 0, wins: 0 });
+    return s.get(id)!;
+  };
+  for (const v of rows) {
+    const w = get(v.winner_id);
+    const l = get(v.loser_id);
+    const { delta } = eloDelta(w, l);
+    w.score += delta;
+    w.matches += 1;
+    w.wins += 1;
+    l.score -= delta;
+    l.matches += 1;
+  }
+  return s;
+}
+
+const sorted = (s: Scores) => [...s.entries()].sort(([a], [b]) => a.localeCompare(b));
+const violations = async (db: Db) => (await db.query('select * from elo_invariant_violations')).rows;
+
+describe('upgrade from the old schema', () => {
+  test('votes cast before the migration become the global and personal pools', async () => {
+    const db = await createDb({ until: POOLS_MIGRATION });
+    await seedData(db);
+    await castVotes(db, 40);
+    const old = await db.query<{ id: string; score: number; matches: number; wins: number }>(
+      `select i.id, i.score, i.matches, i.wins from items i join categories c on c.id = i.category_id
+        where c.slug = 'films' and i.matches > 0`,
+    );
+
+    await applyMigrations(db, { from: POOLS_MIGRATION });
+
+    const global = await poolScores(db, 'films', 'global');
+    expect(global.size).toBe(old.rows.length);
+    for (const r of old.rows) expect(global.get(r.id)).toEqual({ score: r.score, matches: r.matches, wins: r.wins });
+    expect(sorted(await poolScores(db, 'films', 'user', U2))).toEqual(sorted(await replayInTs(db, 'films', U2)));
+    expect(await violations(db)).toEqual([]);
+  });
+});
+
+describe('pools', () => {
+  let db: Db;
+  beforeAll(async () => {
+    db = await createDb();
+    await seedData(db);
+    await castVotes(db, 300);
+  });
+
+  test('every pool stays zero-sum', async () => {
+    expect(await violations(db)).toEqual([]);
+    const { rows } = await db.query<{ n: number }>('select count(*)::int as n from pool_scores');
+    expect(rows[0].n).toBeGreaterThan(0);
+  });
+
+  test('global pool = the TypeScript ELO replayed over all votes', async () => {
+    for (const slug of ['films', 'series']) {
+      expect(sorted(await poolScores(db, slug, 'global'))).toEqual(sorted(await replayInTs(db, slug)));
+    }
+  });
+
+  test('personal pool = the TypeScript ELO replayed over that user\'s votes', async () => {
+    for (const user of [U1, U2, U3]) {
+      expect(sorted(await poolScores(db, 'films', 'user', user))).toEqual(sorted(await replayInTs(db, 'films', user)));
+    }
+  });
+
+  test('vote() returns the global result', async () => {
+    const r = await castVote(db, U1, 'films');
+    const g = await poolScores(db, 'films', 'global');
+    expect(g.get(r.winner_id)!.score).toBe(r.winner_score);
+    expect(g.get(r.loser_id)!.score).toBe(r.loser_score);
+    expect(r.winner_score - r.delta + (r.loser_score + r.delta)).toBe(r.winner_score + r.loser_score);
+  });
+
+  test('item_rankings shows the global pool, unrated items at 1000', async () => {
+    const { rows } = await db.query<{ id: string; score: number; matches: number; rank: number | null }>(
+      `select id, score, matches, rank from item_rankings where category_slug = 'films'`,
+    );
+    expect(rows).toHaveLength(14);
+    const g = await poolScores(db, 'films', 'global');
+    for (const r of rows) {
+      expect(r.score).toBe(g.get(r.id)?.score ?? 1000);
+      expect(r.rank === null).toBe(r.matches === 0);
+    }
+  });
+
+  test('recompute_scores() rebuilds exactly the same scores', async () => {
+    const before = await db.query('select * from pool_scores order by pool_id, item_id');
+    const summary = await db.query<{ category_slug: string; pool_kind: string; pool_count: number; votes_replayed: string }>(
+      'select * from recompute_scores()',
+    );
+    const after = await db.query('select * from pool_scores order by pool_id, item_id');
+    expect(after.rows).toEqual(before.rows);
+    expect(summary.rows.find((r) => r.category_slug === 'films' && r.pool_kind === 'user')?.pool_count).toBe(3);
+  });
+
+  test('a new item joins at 1000 without breaking the invariant', async () => {
+    await db.exec(`insert into items (category_id, title, external_id)
+                   select id, 'Late film', 'F-late' from categories where slug = 'films'`);
+    const { rows } = await db.query<{ score: number; rank: number | null }>(
+      `select score, rank from item_rankings where title = 'Late film'`,
+    );
+    expect(rows).toEqual([{ score: 1000, rank: null }]);
+    expect(await violations(db)).toEqual([]);
+  });
+
+  test('a new category gets its global pool', async () => {
+    await db.exec(`insert into categories (slug, name) values ('games', 'Games')`);
+    const { rows } = await db.query(`select p.kind from pools p join categories c on c.id = p.category_id where c.slug = 'games'`);
+    expect(rows).toEqual([{ kind: 'global' }]);
+  });
+});
+
+describe('reset_scores()', () => {
+  test('restarts one category from 1000, keeps votes, later votes and recompute count from the reset', async () => {
+    const db = await createDb();
+    await seedData(db);
+    await castVotes(db, 80);
+    const votesBefore = (await db.query<{ n: number }>('select count(*)::int as n from votes')).rows[0].n;
+    const seriesBefore = sorted(await poolScores(db, 'series', 'global'));
+
+    await db.query(`select reset_scores('films')`);
+
+    expect((await poolScores(db, 'films', 'global')).size).toBe(0);
+    expect((await poolScores(db, 'films', 'user', U1)).size).toBe(0);
+    expect(sorted(await poolScores(db, 'series', 'global'))).toEqual(seriesBefore);
+    expect((await db.query<{ n: number }>('select count(*)::int as n from votes')).rows[0].n).toBe(votesBefore);
+
+    await castVotes(db, 30, [U1, U2], ['films']);
+    const live = sorted(await poolScores(db, 'films', 'global'));
+    expect(live).toEqual(sorted(await replayInTs(db, 'films')));
+    expect([...live].reduce((n, [, s]) => n + s.matches, 0)).toBe(60); // 30 votes x 2 items
+
+    await db.query('select recompute_scores()');
+    expect(sorted(await poolScores(db, 'films', 'global'))).toEqual(live);
+    expect(await violations(db)).toEqual([]);
+  });
+});
+
+describe('security', () => {
+  let db: Db;
+  beforeAll(async () => {
+    db = await createDb();
+    await seedData(db);
+    await castVotes(db, 30, [U1, U2], ['films']);
+  });
+
+  test('anyone reads the global ranking; personal pools only by their owner', async () => {
+    const anon = await asAnon(db, (tx) => tx.query<{ kind: string }>('select distinct p.kind from pool_scores s join pools p on p.id = s.pool_id'));
+    expect(anon.rows).toEqual([{ kind: 'global' }]);
+    const asU1 = await asUser(db, U1, (tx) =>
+      tx.query<{ user_id: string | null }>(`select distinct p.user_id from pool_scores s join pools p on p.id = s.pool_id`),
+    );
+    expect(asU1.rows.map((r) => r.user_id).sort()).toEqual([null, U1].sort());
+    const ranking = await asAnon(db, (tx) => tx.query(`select 1 from item_rankings where category_slug = 'films'`));
+    expect(ranking.rows.length).toBe(14);
+  });
+
+  test('clients cannot write scores or run recompute / reset / elo_apply', async () => {
+    for (const sql of [
+      'select recompute_scores()',
+      `select reset_scores('films')`,
+      `select elo_apply(gen_random_uuid(), gen_random_uuid(), gen_random_uuid())`,
+      `insert into pool_scores (pool_id, item_id) select p.id, i.id from pools p, items i limit 1`,
+      `insert into votes (matchup_id, category_id, winner_id, loser_id) select null, null, null, null`,
+    ]) {
+      await expect(asUser(db, U1, (tx) => tx.query(sql)), sql).rejects.toThrow();
+    }
+    // RLS has no update/delete policy: such statements silently match no row
+    const before = (await db.query('select * from pool_scores order by pool_id, item_id')).rows;
+    await asUser(db, U1, (tx) => tx.exec('update pool_scores set score = 5000; delete from pool_scores;'));
+    expect((await db.query('select * from pool_scores order by pool_id, item_id')).rows).toEqual(before);
+  });
+
+  test("a user cannot vote someone else's matchup", async () => {
+    const m = await asUser(db, U1, async (tx) => (await tx.query<{ m: Matchup }>(`select get_matchup('films') as m`)).rows[0].m);
+    await expect(
+      asUser(db, U2, (tx) => tx.query('select vote($1, $2)', [m.matchup_id, m.items[0].id])),
+    ).rejects.toThrow(/Unknown matchup/);
+  });
+});
