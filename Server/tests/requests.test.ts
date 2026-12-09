@@ -1,5 +1,6 @@
 // Item requests (migration 20261209000008). wiki_fetch() is replaced by canned Wikidata / Wikipedia answers.
 import { beforeEach, describe, expect, test } from 'vitest';
+import { KIND_CASES } from '../../src/lib/kindCases';
 import { asUser, createDb, type Db } from './db';
 
 const ACCOUNT = '00000000-0000-0000-0000-0000000000b1';
@@ -35,6 +36,14 @@ const FIXTURES: [string, unknown][] = [
   // a franchise
   ['ids=Q1005', entity('Q1005', 'Big Saga', 'Big_Saga')],
   ['titles=Big_Saga', page('American film series', null)],
+  // a person described like one
+  ['ids=Q1006', entity('Q1006', 'Toshio Suzuki', 'Toshio_Suzuki')],
+  ['titles=Toshio_Suzuki', page('Japanese film producer (born 1948)', null)],
+  // a person whose description looks like a film: Wikidata says human (P31 = Q5)
+  ['ids=Q1007', { entities: { Q1007: { id: 'Q1007', labels: { en: { value: 'Someone' } },
+    sitelinks: { enwiki: { title: 'Someone', url: 'https://en.wikipedia.org/wiki/Someone' } },
+    claims: { P31: [{ mainsnak: { datavalue: { value: { id: 'Q5' } } } }] } } } }],
+  ['titles=Someone', page('2010 film', null)],
 ];
 
 async function setup() {
@@ -100,19 +109,17 @@ describe('item requests', () => {
       tx.query(`insert into item_requests (user_id, qid, status) values ($1, 'Q1', 'added')`, [ACCOUNT]))).rejects.toThrow();
   });
 
+  test('people are rejected, by description or by Wikidata', async () => {
+    const byDesc = await request(db, ACCOUNT, 'Q1006');
+    expect(byDesc.status).toBe('rejected');
+    const human = await request(db, ACCOUNT, 'Q1007');
+    expect(human).toMatchObject({ status: 'rejected', reason: 'That is a person, not a film or TV series' });
+    const { rows } = await db.query(`select 1 from items where external_id in ('Q1006', 'Q1007')`);
+    expect(rows).toHaveLength(0);
+  });
+
   test('wiki_kind mirrors kindFromDescription', async () => {
-    const cases: [string, string | null][] = [
-      ['2010 film by Christopher Nolan', 'film'],
-      ['1997 anime film', 'film'],
-      ['American television series', 'series'],
-      ['British sitcom', 'series'],
-      ['Japanese anime television series', 'series'],
-      ['film series', 'franchise'],
-      ['1950 novel', null],
-      ['video game', null],
-      ['', null],
-    ];
-    for (const [desc, kind] of cases) {
+    for (const [desc, kind] of KIND_CASES) {
       const { rows } = await db.query<{ k: string | null }>('select wiki_kind($1) as k', [desc]);
       expect(rows[0].k, desc).toBe(kind);
     }

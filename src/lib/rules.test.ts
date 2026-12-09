@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MATCH_RANGE, pairKey, pickPair } from './matchmaking';
 import { tierFor } from './tiers';
 import { pickDailyPairs, streakFrom } from './daily';
+import { KIND_CASES } from './kindCases';
 import { kindFromDescription } from './wikiSearch';
 
 describe('tiers', () => {
@@ -102,10 +103,6 @@ describe('daily helpers (mirror of user_streak / ensure_daily_duels)', () => {
 
 describe('wiki kind (mirror of public.wiki_kind / scripts kindFromDescription)', () => {
   it('classifies descriptions like the server', () => {
-    expect(kindFromDescription('2010 film by Christopher Nolan')).toBe('film');
-    expect(kindFromDescription('1997 anime film')).toBe('film');
-    expect(kindFromDescription('American television series')).toBe('series');
-    expect(kindFromDescription('film series')).toBe('franchise');
-    expect(kindFromDescription('1950 novel')).toBeNull();
+    for (const [desc, kind] of KIND_CASES) expect(kindFromDescription(desc), desc).toBe(kind);
   });
 });

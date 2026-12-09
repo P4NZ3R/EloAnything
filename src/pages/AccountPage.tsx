@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { Link } from "react-router-dom";
 import { GroupsPanel } from '../components/GroupsPanel';
 import { Poster } from '../components/Poster';
 import { api } from '../lib/api';
@@ -232,6 +233,19 @@ export function AccountPage() {
       )}
 
       {account && <GroupsPanel account={account} />}
+
+      {account && (
+        <div className="panel panel__row">
+          <p>
+            <strong>Missing a film or series?</strong>
+            <br />
+            <small className="form-note">{account.isGuest ? "Search Wikipedia and add it to the list (needs an email account)." : "Search Wikipedia and add it to the list."}</small>
+          </p>
+          <Link className="button" to="/suggest">
+            + Suggest
+          </Link>
+        </div>
+      )}
 
       {unseen &&
         CATEGORIES.map((c) => {
