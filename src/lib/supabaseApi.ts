@@ -113,7 +113,7 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
       await ensureUser();
       const { data, error } = await db
         .from('user_unseen')
-        .select('created_at, items!inner(id, title, subtitle, image_url, categories!inner(slug))')
+        .select('created_at, items!inner(id, title, subtitle, image_url, categories!items_category_id_fkey!inner(slug))')
         .eq('items.categories.slug', categorySlug)
         .order('created_at', { ascending: false });
       if (error) throw new Error(error.message);
