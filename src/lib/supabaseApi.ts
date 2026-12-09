@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import type { Api, DailySet, Group, ItemInfo, ItemRequestResult, Matchup, RankedItem, Streak, VoteResult } from './types';
+import type { Api, DailySet, Group, ItemInfo, ItemPage, ItemRequestResult, Matchup, RankedItem, Streak, VoteResult } from './types';
 import { announceMerge } from './events';
 
 export function createSupabaseApi(url: string, anonKey: string): Api {
@@ -193,6 +193,13 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
       await ensureUser();
       const { error } = await db.rpc('leave_group', { p_group: groupId });
       if (error) throw new Error(error.message);
+    },
+
+    async getItem(itemId) {
+      if (!/^[0-9a-f-]{36}$/i.test(itemId)) return null;
+      const { data, error } = await db.rpc('item_page', { p_item: itemId });
+      if (error) throw new Error(error.message);
+      return (data ?? null) as ItemPage | null;
     },
 
     async existingItems(qids) {

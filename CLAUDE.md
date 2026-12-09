@@ -95,6 +95,12 @@ global pool, `rank_min_matches_user` (3) in a personal pool; fewer = "Not ranked
   (= ranks at midnight). `item_rankings.prev_rank` / `prev_day` come from the latest snapshot before today; the UI
   shows ▲n / ▼n / NEW. Snapshots older than 8 days are pruned on the way. Personal boards have no arrows.
 
+## Item page (`/item/:id`)
+
+- Ranking rows link to it. One RPC, `item_page(id)` (security definer; group rows filtered to the caller's groups):
+  global rank / tier / record, personal and group ranks, and `item_score_history` (global score at the start of each
+  UTC day, written by the same first-vote snapshot as the rank arrows; never pruned; not rewritten by a recompute).
+
 ## Settings
 
 `public.settings` (key / integer value) holds tunable rules; change them in the Supabase SQL editor, no deploy needed.

@@ -31,6 +31,8 @@ interface MockState {
   /** UTC days with a completed daily set */
   completed?: string[];
   displayName?: string;
+  /** item id -> global score at the start of each day (mirror of item_score_history) */
+  history?: Record<string, { day: string; score: number; matches: number }[]>;
   /** category -> day -> global ranks at the first vote of that day (see public.snapshot_ranks) */
   snapshots?: Record<string, Record<string, Record<string, number>>>;
 }
@@ -93,6 +95,9 @@ function snapshot(state: MockState, category: string) {
   const byDay = (state.snapshots![category] ??= {});
   if (byDay[day]) return;
   byDay[day] = Object.fromEntries(ranks(state.items[category], RANK_MIN_MATCHES.global));
+  for (const i of state.items[category]) {
+    if (i.matches > 0) ((state.history ??= {})[i.id] ??= []).push({ day, score: i.score, matches: i.matches });
+  }
   for (const d of Object.keys(byDay)) if (d < utcToday(new Date(Date.now() - 8 * 86_400_000))) delete byDay[d];
 }
 
@@ -249,6 +254,27 @@ export function createMockApi(): Api {
     async listGroups() {
       return [];
     },
+    async getItem(itemId) {
+      await pause();
+      const state = load();
+      for (const [slug, items] of Object.entries(state.items)) {
+        const item = items.find((i) => i.id === itemId);
+        if (!item) continue;
+        const board = await this.getLeaderboard(slug, 'global');
+        const row = board.find((r) => r.id === itemId)!;
+        const { id, title, subtitle, image_url, score, matches, wins, rank, tier, min_matches, prev_rank, prev_day } = { ...row, wins: item.wins };
+        const stats = { score, matches, wins, rank, tier, min_matches };
+        return {
+          id, title, subtitle, image_url, external_id: id, category_slug: slug, active: true,
+          global: { ...stats, prev_rank, prev_day, ranked: board.filter((r) => r.rank !== null).length },
+          mine: matches > 0 ? { ...stats, min_matches: RANK_MIN_MATCHES.mine } : null,
+          groups: [],
+          history: state.history?.[itemId] ?? [],
+        };
+      }
+      return null;
+    },
+
     async existingItems(qids) {
       const ids = new Set(Object.values(load().items).flat().map((i) => i.id));
       return qids.filter((q) => ids.has(q));

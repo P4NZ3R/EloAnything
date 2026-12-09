@@ -26,14 +26,16 @@ function Movement({ item }: { item: RankedItem }) {
 
 function Row({ item }: { item: RankedItem }) {
   return (
-    <li className="row">
+    <li className="row row--link">
       <span className="row__rank">
         {item.rank ?? '–'}
         <Movement item={item} />
       </span>
       <Poster className="row__thumb" title={item.title} imageUrl={item.image_url} />
       <span className="row__title">
-        {item.title}
+        <Link className="row__link" to={`/item/${item.id}`}>
+          {item.title}
+        </Link>
         {item.subtitle && <small>{item.subtitle}</small>}
       </span>
       <span className="row__stats">

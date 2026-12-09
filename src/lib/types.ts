@@ -97,6 +97,27 @@ export interface Group {
   members: GroupMember[];
 }
 
+export interface BoardStats {
+  score: number;
+  matches: number;
+  wins: number;
+  rank: number | null;
+  tier: Tier | null;
+  min_matches: number;
+}
+
+export interface ItemPage extends ItemInfo {
+  external_id: string | null;
+  category_slug: string;
+  active: boolean;
+  global: BoardStats & { prev_rank: number | null; prev_day: string | null; ranked: number };
+  /** null when you have not voted on it */
+  mine: BoardStats | null;
+  groups: (BoardStats & { group_id: string; name: string })[];
+  /** global score at the start of each UTC day (from the daily snapshot) */
+  history: { day: string; score: number; matches: number }[];
+}
+
 export interface ItemRequestResult {
   status: 'added' | 'duplicate' | 'rejected';
   title?: string;
@@ -139,6 +160,8 @@ export interface Api {
   createGroup(name: string): Promise<void>;
   joinGroup(inviteCode: string): Promise<{ id: string; name: string }>;
   leaveGroup(groupId: string): Promise<void>;
+  /** Everything the item page shows; null if the item does not exist. */
+  getItem(itemId: string): Promise<ItemPage | null>;
   /** Which of these Wikidata ids are already in the list. */
   existingItems(qids: string[]): Promise<string[]>;
   /** Ask the server to add a film / series (it re-checks Wikipedia itself). */
