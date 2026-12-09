@@ -21,6 +21,7 @@ Every item has an ELO score; the first category is **films**, more subjects come
 - `npm test` – unit tests (vitest), includes the ELO zero-sum invariant
 - `npm run import:films -- --limit 300` – import the most widespread films from Wikidata with Wikipedia posters (`--dry-run` to preview without Supabase)
 - `npm run import:list` – match `data/titles.csv` (CSV `Title,Type,Year`; Type = Film/Series, Year optional) to Wikidata, fetch posters, write `src/data/seed.json` (demo data) and `data/match-report.md` (rows to check); add `--supabase` to also insert into the DB
+- `npm run db:seed` – insert the items of `src/data/seed.json` into Supabase (new items only, scores untouched)
 - `npm run posters:backfill` – find Wikipedia posters for items that have none
 
 Without `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` the app runs in **mock mode**
