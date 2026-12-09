@@ -1,0 +1,14 @@
+# Supabase CLI config (local dev + config push). Missing keys use the CLI defaults.
+project_id = "EloAnything"
+
+[auth]
+site_url = "https://eloanything.netlify.app"
+additional_redirect_urls = ["https://eloanything.netlify.app/**", "http://localhost:5173/**"]
+enable_signup = true
+enable_anonymous_sign_ins = true
+
+[auth.email]
+enable_signup = true
+
+[db.seed]
+enabled = false

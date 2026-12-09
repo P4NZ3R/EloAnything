@@ -14,7 +14,7 @@ Without Supabase env vars the app runs in demo mode (votes stored in the browser
 ## Setup
 
 1. **Supabase**
-   - Schema: apply the migrations from the **EloAnythingServer** repo (`supabase/migrations/`, cloned in `Server/`), via the Supabase GitHub integration or `npx supabase db push`.
+   - Schema: `Server/supabase/migrations/`, applied by the Supabase GitHub integration (working directory `Server`, production branch `main`), or `npx supabase db push` from `Server/`.
    - *Authentication → Sign In / Providers*: enable **Allow anonymous sign-ins** and **Email**.
    - *Authentication → URL Configuration*: set Site URL to your Netlify URL and add
      `http://localhost:5173/**` and `https://<your-site>.netlify.app/**` to Redirect URLs.

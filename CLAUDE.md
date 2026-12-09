@@ -6,8 +6,9 @@ Every item has an ELO score; the first category is **films**, more subjects come
 ## Stack
 
 - **Frontend:** React + Vite + TypeScript (SPA), `react-router-dom`. Must work on desktop and mobile.
-- **Database:** Supabase (Postgres). Schema lives in the separate **EloAnythingServer** repo
-  (cloned at `Server/EloAnythingServer`, git-ignored here): `supabase/migrations/<timestamp>_<name>.sql`.
+- **Database:** Supabase (Postgres). Schema lives in `Server/supabase/migrations/<timestamp>_<name>.sql`
+  (+ `Server/supabase/config.toml`). The Supabase GitHub integration (working directory `Server`) applies new
+  migrations to production on push to `main`.
 - **Hosting:** Netlify (static build of `dist/`, SPA redirect in `netlify.toml`).
 - **Item import:** a curated title list (`data/titles.csv`) matched to Wikipedia/Wikidata with posters, via
   `scripts/import-list.mjs`; `scripts/import-films.mjs` can also pull the most widespread films from Wikidata.
@@ -73,8 +74,8 @@ Posters come from **Wikipedia's REST API** (lead image of the film article), fil
 - Secrets live in `.env` (git-ignored). Only `VITE_*` vars reach the browser; never expose the
   service-role key to the frontend.
 - Keep the Wikidata/Wikipedia attribution visible in the footer.
-- New schema changes = a new migration file in the server repo with a later timestamp; never edit an applied one.
-  SQL changes that mirror TS logic (ELO, matchmaking, tiers) must land in both repos.
+- New schema changes = a new migration file with a later timestamp; never edit an applied one.
+  SQL changes that mirror TS logic (ELO, matchmaking, tiers) must change the TS copy in the same commit.
 
 ## Git
 

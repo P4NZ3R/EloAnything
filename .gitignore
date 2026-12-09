@@ -6,4 +6,5 @@ dist
 .netlify
 *.log
 *.tsbuildinfo
-Server/
+Server/supabase/.branches
+Server/supabase/.temp
