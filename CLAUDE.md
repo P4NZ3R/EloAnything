@@ -72,6 +72,7 @@ Posters come from **Wikipedia's REST API** (lead image of the film article), fil
 
 - TypeScript strict; small components in `src/components`, pages in `src/pages`, data access only in `src/lib`.
 - All DB access from the UI goes through `src/lib/api.ts` (the `Api` interface).
+- The public Supabase URL + publishable key for production builds are in `netlify.toml` ([build.environment]).
 - Secrets live in `.env` (git-ignored). Only `VITE_*` vars reach the browser; never expose the
   service-role key to the frontend.
 - Keep the Wikidata/Wikipedia attribution visible in the footer.

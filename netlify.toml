@@ -2,6 +2,12 @@
   command = "npm run build"
   publish = "dist"
 
+# Public Supabase values, compiled into the browser bundle (safe to publish: data is protected by RLS).
+# NEVER put the secret / service-role key here.
+[build.environment]
+  VITE_SUPABASE_URL = "https://rthmseagdywkzvlihyaw.supabase.co"
+  VITE_SUPABASE_ANON_KEY = "sb_publishable_y4ssl0sGTiRfDc-GUriJDw_lOqFpyst"
+
 [[redirects]]
   from = "/*"
   to = "/index.html"
