@@ -1,5 +1,5 @@
 # Supabase CLI config (local dev + config push). Missing keys use the CLI defaults.
-project_id = "EloAnythingServer"
+project_id = "EloAnything"
 
 [auth]
 site_url = "https://eloanything.netlify.app"

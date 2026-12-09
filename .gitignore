@@ -1,4 +1,10 @@
+node_modules
+dist
 .env
 .env.*
-supabase/.branches
-supabase/.temp
+!.env.example
+.netlify
+*.log
+*.tsbuildinfo
+Server/supabase/.branches
+Server/supabase/.temp

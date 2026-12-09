@@ -1,0 +1,19 @@
+// Keep in sync with public.elo_tier() in supabase/migrations/0002_*.sql.
+
+export type Tier = 'S' | 'A' | 'B' | 'C' | 'D' | 'E' | 'F';
+
+export const TIERS: { tier: Tier; below: number; label: string }[] = [
+  { tier: 'S', below: 0.01, label: 'Top 1%' },
+  { tier: 'A', below: 0.1, label: 'Top 10%' },
+  { tier: 'B', below: 0.25, label: 'Top 25%' },
+  { tier: 'C', below: 0.4, label: 'Top 40%' },
+  { tier: 'D', below: 0.6, label: 'Top 60%' },
+  { tier: 'E', below: 0.8, label: 'Top 80%' },
+  { tier: 'F', below: Infinity, label: 'The rest' },
+];
+
+/** rank is 1-based (ties share a rank); total = number of rated items. */
+export function tierFor(rank: number, total: number): Tier {
+  const above = (rank - 1) / total;
+  return TIERS.find((t) => above < t.below)!.tier;
+}
