@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
-import type { Api, Coins, DailySet, FriendProfile, Group, ItemInfo, ItemPage, ItemRequestResult, Matchup, RankedItem, Streak, VoteResult } from './types';
+import type { Category } from './categories';
+import type { Api, Coins, Setup, DailySet, FriendProfile, Group, ItemInfo, ItemPage, ItemRequestResult, Matchup, RankedItem, Streak, VoteResult } from './types';
 import { announceCoins, announceMerge } from './events';
 
 /** A failed email link lands with #error_description=... in the URL: keep it to show on the Account page. */
@@ -60,6 +61,40 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
       const { data, error } = await db.rpc('get_matchup', { p_category_slug: categorySlug });
       if (error) throw new Error(error.message);
       return data as Matchup;
+    },
+
+    async listCategories() {
+      const { data, error } = await db
+        .from('categories')
+        .select('id, slug, name, question, seen_word, parent_id, is_container')
+        .order('sort_order');
+      if (error) throw new Error(error.message);
+      const slugOf = new Map((data ?? []).map((c) => [c.id as string, c.slug as string]));
+      return (data ?? []).map(
+        (c): Category => ({
+          slug: c.slug,
+          name: c.name,
+          question: c.question,
+          seenWord: c.seen_word,
+          parent: c.parent_id ? slugOf.get(c.parent_id) : undefined,
+          container: c.is_container || undefined,
+        }),
+      );
+    },
+
+    async getSetup(categorySlug) {
+      await ensureUser();
+      const { data, error } = await db.rpc('get_setup', { p_category_slug: categorySlug });
+      if (error) throw new Error(error.message);
+      return (data ?? null) as Setup | null;
+    },
+
+    async finishSetup(categorySlug, shown, seen) {
+      await ensureUser();
+      const { data, error } = await db.rpc('finish_setup', { p_category_slug: categorySlug, p_shown: shown, p_seen: seen });
+      if (error) throw new Error(error.message);
+      announceCoins(data as Coins);
+      return data as Coins;
     },
 
     async vote(matchupId, winnerId) {

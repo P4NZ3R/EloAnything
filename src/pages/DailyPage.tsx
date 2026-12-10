@@ -29,7 +29,7 @@ function Summary({ duel }: { duel: DailyDuel }) {
       ))}
       <span className="daily-row__result">
         {duel.status === 'skipped'
-          ? 'skipped (not seen)'
+          ? 'skipped'
           : duel.stats && pick
             ? duel.stats.pair_votes > 1
               ? `${Math.round((duel.stats.pair_winner_votes / duel.stats.pair_votes) * 100)}% agree · ${duel.stats.pair_votes} votes`
@@ -187,9 +187,9 @@ export function DailyPage() {
                   disabled={busy || !!result}
                   onClick={() => void notSeen(item.id)}
                   title="Skips this duel; you won't be asked about it again"
-                  aria-label={`Not seen: ${item.title}`}
+                  aria-label={`Not ${category.seenWord}: ${item.title}`}
                 >
-                  Not seen
+                  Not {category.seenWord}
                 </button>
               </div>
             ))}
@@ -210,7 +210,7 @@ export function DailyPage() {
               {daily.streak.best > daily.streak.current && <small> (best {daily.streak.best})</small>}
             </p>
           ) : (
-            <p className="notice">You marked every duel as not seen today.</p>
+            <p className="notice">You marked every duel as not {category.seenWord} today.</p>
           )}
           <ol className="daily__list">
             {daily.duels.map((d) => (

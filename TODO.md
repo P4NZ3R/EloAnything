@@ -10,9 +10,10 @@
    containers only. Game covers from Wikipedia (lead image, infobox fallback). Starting list: top ~200 games from
    Steam + Wikipedia. `/suggest` accepts video games and board games.
 
-4. **First-time setup (FTUE)** – requested 2026-12-10, details to agree: before the first vote in a category, a
-   grid of its ~100 best-known items; the user taps the ones they have seen, the rest become "not seen" (restorable on
-   the Account page), then voting starts.
+4. **First-time setup (FTUE)** – before the first vote in a category, a grid of its 100 best-known items: ticked =
+   seen (matched first), the rest = not seen (restorable). +50 coins once per category. Later: "N new items" grid.
+   First-visit category picker (changeable on Account). "Add your email" nudge for guests after 20 votes.
+   Categories load from the database (add / hide with SQL, no deploy). Games say "Not played".
 
 ## Later: ways to spend coins (pick some)
 

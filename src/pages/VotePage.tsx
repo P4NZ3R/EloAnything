@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
+import { useCoins } from '../components/CoinBadge';
 import { DuelStats } from '../components/DuelStats';
+import { SetupGrid } from '../components/SetupGrid';
 import { ItemCard, type Reveal } from '../components/ItemCard';
 import { api } from '../lib/api';
-import { findCategory } from '../lib/categories';
+import { findCategory, lowerName, type Category } from '../lib/categories';
 import { posterSrc } from '../lib/posterUrl';
-import type { Item, Matchup, VoteResult } from '../lib/types';
+import type { Item, Matchup, Setup, VoteResult } from '../lib/types';
 
 const REVEAL_MS = 1100;
 
@@ -13,10 +15,86 @@ function preloadImages(m: Matchup) {
   for (const item of m.items) if (item.image_url) new Image().src = posterSrc(item.image_url, 'large');
 }
 
+const NUDGE_VOTES = 20;
+const NUDGE_KEY = 'eloanything.saveNudgeDismissed';
+
+/** Guests with enough votes: a reminder to attach an email so the progress is not lost. */
+function SaveNudge() {
+  const coins = useCoins();
+  const [dismissed, setDismissed] = useState(() => localStorage.getItem(NUDGE_KEY) !== null);
+  if (dismissed || !coins?.guest || coins.votes < NUDGE_VOTES || api.mode === 'mock') return null;
+  return (
+    <p className="nudge">
+      <span>
+        {coins.votes} votes so far. <Link to="/account">Add your email</Link> to keep them on any device.
+      </span>
+      <button
+        type="button"
+        className="ghost"
+        aria-label="Dismiss"
+        onClick={() => {
+          localStorage.setItem(NUDGE_KEY, '1');
+          setDismissed(true);
+        }}
+      >
+        ✕
+      </button>
+    </p>
+  );
+}
+
+/** /vote/:category — the "which have you seen?" grid first when needed, then the duels. */
 export function VotePage() {
   const { category: slug } = useParams();
   const category = findCategory(slug);
+  const coins = useCoins();
+  /** undefined = loading; null = nothing to ask */
+  const [setup, setSetup] = useState<Setup | null | undefined>(undefined);
+  const [open, setOpen] = useState(false);
 
+  useEffect(() => {
+    setSetup(undefined);
+    setOpen(false);
+    if (!category) return;
+    let stale = false;
+    api.getSetup(category.slug).then(
+      (s) => !stale && setSetup(s),
+      () => !stale && setSetup(null),
+    );
+    return () => {
+      stale = true;
+    };
+  }, [category]);
+
+  if (!category) return <Navigate to="/" replace />;
+  if (setup === undefined) return <section className="vote" aria-busy="true" />;
+  if (setup && (setup.mode === 'first' || open)) {
+    return (
+      <SetupGrid
+        category={category}
+        setup={setup}
+        reward={coins?.setup_amount ?? null}
+        onDone={() => {
+          setSetup(null);
+          setOpen(false);
+        }}
+      />
+    );
+  }
+  return (
+    <>
+      <SaveNudge />
+      {setup?.mode === 'new' && (
+        <button type="button" className="nudge nudge--button" onClick={() => setOpen(true)}>
+          {setup.items.length} new {lowerName(category)}: which have you {category.seenWord}? →
+        </button>
+      )}
+      <Duel key={category.slug} category={category} />
+    </>
+  );
+}
+
+function Duel({ category }: { category: Category }) {
   const [matchup, setMatchup] = useState<Matchup | null>(null);
   const [result, setResult] = useState<VoteResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -139,9 +217,9 @@ export function VotePage() {
                 disabled={!canAct}
                 onClick={() => void notSeen(item.id)}
                 title="You won't be asked about it again"
-                aria-label={`Not seen: ${item.title}`}
+                aria-label={`Not ${category.seenWord}: ${item.title}`}
               >
-                Not seen
+                Not {category.seenWord}
               </button>
             </div>
           ))}

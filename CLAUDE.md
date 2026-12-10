@@ -31,7 +31,12 @@ Every item has an ELO score; the first category is **films**, more subjects come
 Without `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` the app runs in **mock mode**
 (`src/lib/mockApi.ts`, items from `src/data/seed.json`, votes in localStorage) so the UI can be developed offline.
 
-Categories (`src/lib/categories.ts` + `public.categories`): **Movies & TV** (`movies-tv`: `films`, `series`) and
+Categories live in `public.categories`; the site reads them at start-up (`api.listCategories()` in `main.tsx`; the
+bundled list in `src/lib/categories.ts` is only for mock mode / a failed request), so **adding, renaming or hiding a
+category is SQL only, no deploy**: `insert into categories (slug, name, question, parent_id, sort_order, seen_word,
+hidden)`. `hidden = true` keeps it invisible to everyone (RLS) until it is ready; `seen_word` = 'seen' / 'played'
+("Not played" for games). Which categories a visitor shows is their choice (first-visit picker + Account page,
+stored in localStorage). Current tree: **Movies & TV** (`movies-tv`: `films`, `series`) and
 **Games** (`games`: `videogames`, `boardgames`). Categories can be nested (`parent` in TS, `parent_id` in SQL): every
 category with items has its **own pools** (see below) with their own scores and ranking. A **container**
 (`container` in TS, `is_container` in SQL) only groups subcategories: no items (trigger), no voting; the UI opens its
@@ -70,11 +75,21 @@ new items start at 1000). Games: `npm run import:games` (see Commands).
 
 ## Matchmaking (`get_matchup()` in SQL, `src/lib/matchmaking.ts` in TS: keep in sync)
 
+- Items the user ticked as seen in the setup grid (`user_seen`) come first, for A and for B.
 - Item A: unranked items first (fewer than `rank_min_matches_global`), then fewest `matches`, with a small random jitter.
 - Item B: within **100 ELO** of A when possible (same ordering), else one of the 3 closest.
 - A user is **never offered a pair they already voted** (since the category's last reset; `vote()` also refuses it).
   If A has no new opponent, the next A is tried.
 - Items in the user's `user_unseen` list are never picked.
+
+## First-time setup grid (`get_setup` / `finish_setup`, `src/components/SetupGrid.tsx`)
+
+- Before a user's first vote in a category the Vote page shows its `setup_items` (100) items with the most global
+  matches: ticked = `user_seen`, the rest = `user_unseen` (restorable on the Account page). `category_setups` records
+  it; the first finished grid of a category pays `coins_setup` (50); "Skip" pays nothing.
+- Later the same grid offers items added since `category_setups.done_at` (a "N new ...: which have you seen?" link).
+- Users who voted in a category before the grid existed skip it. Mock mode: first grid only.
+- Guests with 20+ votes see a "add your email" nudge on the Vote page (`coin_state().guest` / `votes`).
 
 ## Tiers (`elo_tier()` / `item_rankings` view in SQL, `src/lib/tiers.ts` in TS: keep in sync)
 

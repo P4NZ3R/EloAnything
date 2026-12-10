@@ -6,7 +6,8 @@ import { eloDelta, INITIAL_SCORE } from './elo';
 import { pairKey, pickPair } from './matchmaking';
 import { RANK_MIN_MATCHES, tierFor } from './tiers';
 import type { Api, Coins, DailyDuel, DailySet, Item, Matchup, VoteResult } from './types';
-import { COINS_DAILY, COINS_PER_VOTES, COINS_VOTES_STEP, coinsEarned } from './coins';
+import { COINS_DAILY, COINS_PER_VOTES, COINS_SETUP, COINS_VOTES_STEP, coinsEarned } from './coins';
+import { CATEGORIES } from './categories';
 import { announceCoins } from './events';
 
 const STORAGE_KEY = 'eloanything.mock.v5';
@@ -32,6 +33,12 @@ interface MockState {
   daily?: Record<string, [string, string][]>;
   /** UTC days with a completed daily set */
   completed?: string[];
+  /** items ticked in a setup grid */
+  seen?: string[];
+  /** categories whose setup grid is done */
+  setups?: string[];
+  /** categories whose grid paid its coins (skipping pays nothing) */
+  setupsPaid?: string[];
   displayName?: string;
   /** item id -> global score at the start of each day (mirror of item_score_history) */
   history?: Record<string, { day: string; score: number; matches: number }[]>;
@@ -149,12 +156,15 @@ function coinState(state: MockState): Coins {
   const votes = Object.keys(state.votes ?? {}).length;
   const days = state.completed ?? [];
   return {
-    balance: coinsEarned(votes, days.length),
+    balance: coinsEarned(votes, days.length, (state.setupsPaid ?? []).length),
     daily_claimed: days.includes(utcToday()),
     votes_to_bonus: COINS_VOTES_STEP - (votes % COINS_VOTES_STEP),
     daily_amount: COINS_DAILY,
     votes_amount: COINS_PER_VOTES,
     votes_step: COINS_VOTES_STEP,
+    setup_amount: COINS_SETUP,
+    votes,
+    guest: true,
   };
 }
 
@@ -165,7 +175,10 @@ export function createMockApi(): Api {
     async getMatchup(categorySlug) {
       await pause();
       const state = load();
-      const eligible = (state.items[categorySlug] ?? []).filter((i) => !state.unseen.includes(i.id));
+      const seen = new Set(state.seen ?? []);
+      const eligible = (state.items[categorySlug] ?? [])
+        .filter((i) => !state.unseen.includes(i.id))
+        .map((i) => ({ ...i, seen: seen.has(i.id) }));
       const pair = pickPair(eligible, Math.random, { voted: new Set(Object.keys(state.votes!)) });
       if (!pair) throw new Error('No new pairs left: you have compared every item you have seen');
       const id = crypto.randomUUID();
@@ -236,6 +249,37 @@ export function createMockApi(): Api {
       vote.coins = coinState(state);
       announceCoins(vote.coins);
       return { vote, daily };
+    },
+
+    async listCategories() {
+      return CATEGORIES;
+    },
+
+    async getSetup(categorySlug) {
+      const state = load();
+      const items = state.items[categorySlug] ?? [];
+      const votedIds = new Set(Object.keys(state.votes ?? {}).flatMap((k) => k.split('|')));
+      // demo items have no "added on" date: only the first grid, skipped if you already voted here
+      if ((state.setups ?? []).includes(categorySlug) || items.some((i) => votedIds.has(i.id))) return null;
+      const offered = items
+        .filter((i) => !state.unseen.includes(i.id))
+        .sort((a, b) => b.matches - a.matches || b.score - a.score || a.title.localeCompare(b.title))
+        .slice(0, 100)
+        .map(toItem);
+      return offered.length ? { mode: 'first', items: offered } : null;
+    },
+
+    async finishSetup(categorySlug, shown, seen) {
+      const state = load();
+      state.seen = [...new Set([...(state.seen ?? []), ...seen])];
+      for (const id of shown) if (!seen.includes(id) && !state.unseen.includes(id)) state.unseen.push(id);
+      const first = !(state.setups ?? []).includes(categorySlug);
+      if (first) state.setups = [...(state.setups ?? []), categorySlug];
+      if (first && shown.length > 0) state.setupsPaid = [...(state.setupsPaid ?? []), categorySlug];
+      save(state);
+      const coins = coinState(state);
+      announceCoins(coins);
+      return coins;
     },
 
     async getStreak() {

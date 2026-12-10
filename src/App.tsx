@@ -1,6 +1,8 @@
-import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { useState } from 'react';
+import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { api } from './lib/api';
-import { DEFAULT_CATEGORY, findCategory, rootOf, subcategoriesOf, topCategories, votableCategory } from './lib/categories';
+import { CategoryPicker } from './components/CategoryPicker';
+import { defaultCategory, findCategory, hiddenByUser, rootOf, subcategoriesOf, topCategories, votableCategory } from './lib/categories';
 import { CoinBadge } from './components/CoinBadge';
 import { StreakBadge } from './components/StreakBadge';
 import { AccountPage } from './pages/AccountPage';
@@ -14,9 +16,12 @@ import { VotePage } from './pages/VotePage';
 
 export function App() {
   const { pathname, search } = useLocation();
+  const navigate = useNavigate();
+  // first visit: pick the categories to show (stored in this browser)
+  const [chosen, setChosen] = useState(() => hiddenByUser() !== null);
   const [, page, pathSlug] = pathname.split('/');
   const found = findCategory(pathSlug);
-  const current = found ? votableCategory(found) : DEFAULT_CATEGORY;
+  const current = found ? votableCategory(found) : defaultCategory();
   const slug = current.slug;
   const root = rootOf(current);
   const subs = subcategoriesOf(root.slug);
@@ -25,7 +30,8 @@ export function App() {
   const keep = page === 'ranking' ? search : '';
 
   // a container (e.g. /vote/games) opens its first subcategory
-  if (found?.container && showTabs) return <Navigate to={`/${page}/${current.slug}${search}`} replace />;
+  if (found?.container && showTabs && chosen) return <Navigate to={`/${page}/${current.slug}${search}`} replace />;
+  const picking = !chosen && showTabs;
 
   return (
     <div className="app">
@@ -45,7 +51,7 @@ export function App() {
         </nav>
       </header>
 
-      {showTabs && (
+      {showTabs && !picking && (
         <>
           <nav className="categories" aria-label="Categories">
             {topCategories().map((c) => (
@@ -80,18 +86,28 @@ export function App() {
       )}
 
       <main>
-        <Routes>
-          <Route path="/" element={<Navigate to={`/vote/${DEFAULT_CATEGORY.slug}`} replace />} />
-          <Route path="/vote/:category" element={<VotePage />} />
-          <Route path="/ranking/:category" element={<RankingPage />} />
-          <Route path="/daily/:category" element={<DailyPage />} />
-          <Route path="/account" element={<AccountPage />} />
-          <Route path="/join/:code" element={<JoinPage />} />
-          <Route path="/suggest" element={<SuggestPage />} />
-          <Route path="/item/:id" element={<ItemPage />} />
-          <Route path="/friend/:id" element={<FriendPage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+        {picking ? (
+          <CategoryPicker
+            intro
+            onSaved={() => {
+              setChosen(true);
+              navigate(`/${page}/${defaultCategory().slug}`, { replace: true });
+            }}
+          />
+        ) : (
+          <Routes>
+            <Route path="/" element={<Navigate to={`/vote/${defaultCategory().slug}`} replace />} />
+            <Route path="/vote/:category" element={<VotePage />} />
+            <Route path="/ranking/:category" element={<RankingPage />} />
+            <Route path="/daily/:category" element={<DailyPage />} />
+            <Route path="/account" element={<AccountPage />} />
+            <Route path="/join/:code" element={<JoinPage />} />
+            <Route path="/suggest" element={<SuggestPage />} />
+            <Route path="/item/:id" element={<ItemPage />} />
+            <Route path="/friend/:id" element={<FriendPage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        )}
       </main>
 
       <footer className="footer">

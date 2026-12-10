@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link } from "react-router-dom";
+import { CategoryPicker } from '../components/CategoryPicker';
 import { CoinsPanel } from '../components/CoinBadge';
 import { GroupsPanel } from '../components/GroupsPanel';
 import { Poster } from '../components/Poster';
@@ -235,6 +236,8 @@ export function AccountPage() {
 
       {account && <CoinsPanel />}
 
+      <CategoryPicker />
+
       {account && <GroupsPanel account={account} />}
 
       {account && (
@@ -255,8 +258,12 @@ export function AccountPage() {
           const list = unseen[c.slug] ?? [];
           return (
             <div key={c.slug}>
-              <h2>{c.name} you haven’t seen</h2>
-              {list.length === 0 && <p className="notice">Nothing here. Use “Not seen” while voting to hide one.</p>}
+              <h2>
+                {c.name} you haven’t {c.seenWord}
+              </h2>
+              {list.length === 0 && (
+                <p className="notice">Nothing here. Use “Not {c.seenWord}” while voting to hide one.</p>
+              )}
               {list.length > 0 && (
                 <ul className="ranking__list">
                   {list.map((item) => (
@@ -267,7 +274,7 @@ export function AccountPage() {
                         {item.subtitle && <small>{item.subtitle}</small>}
                       </span>
                       <button className="ghost" type="button" onClick={() => void restore(item.id)}>
-                        I’ve seen it now
+                        I’ve {c.seenWord} it now
                       </button>
                     </li>
                   ))}

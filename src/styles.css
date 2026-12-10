@@ -509,3 +509,43 @@ main { flex: 1; }
 .coins-panel__rules strong { color: var(--accent); }
 .coins-panel__rules small { color: var(--muted); }
 @media (max-width: 480px) { .coins { margin-left: 2px; font-size: 0.75rem; } .coins--big { font-size: 1.2rem; } }
+
+/* ---------- setup grid ("which have you seen?") ---------- */
+.setup { padding: 8px 0 96px; }
+.setup h1 { font-size: clamp(1.3rem, 4vw, 1.8rem); letter-spacing: -0.02em; margin-bottom: 6px; }
+.setup__tools { display: flex; align-items: center; gap: 8px; margin: 12px 0; }
+.setup__count { margin-left: auto; color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.setup__grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+.setup__tile {
+  position: relative; width: 100%; padding: 0; border: 0; background: none; color: var(--text); cursor: pointer;
+  display: flex; flex-direction: column; gap: 4px; text-align: left;
+}
+.setup__tile .poster { aspect-ratio: 2 / 3; height: auto; border-radius: 8px; opacity: 0.55; filter: grayscale(0.6); transition: opacity 0.15s, filter 0.15s; }
+.setup__tile--on .poster { opacity: 1; filter: none; box-shadow: 0 0 0 3px var(--accent); }
+.setup__title { font-size: 0.75rem; line-height: 1.2; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.setup__check {
+  position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; border-radius: 50%;
+  background: var(--accent); color: var(--bg); font-weight: 800; display: grid; place-items: center;
+}
+.setup__bar {
+  position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px);
+  display: flex; flex-direction: column; align-items: center; gap: 6px; border-top: 1px solid var(--surface-2);
+}
+.setup__actions { display: flex; gap: 10px; }
+
+/* ---------- category picker ---------- */
+.picker { display: flex; flex-direction: column; gap: 10px; }
+.picker--intro { max-width: 480px; margin: 16px auto; }
+.picker--intro h1 { font-size: clamp(1.3rem, 4vw, 1.8rem); }
+.picker__group { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.picker__group legend { color: var(--muted); font-size: 0.85rem; margin-bottom: 6px; }
+.pick { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; background: var(--surface-2); border-radius: 999px; cursor: pointer; }
+.pick input { accent-color: var(--accent); }
+
+/* ---------- nudges above the duel ---------- */
+.nudge {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; max-width: 560px;
+  margin: 0 auto 12px; padding: 8px 12px; background: var(--surface); border-radius: 12px; font-size: 0.9rem;
+}
+.nudge--button { border: 0; color: var(--accent); font: inherit; font-size: 0.9rem; cursor: pointer; justify-content: center; }

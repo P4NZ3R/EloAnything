@@ -3,7 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Poster } from '../components/Poster';
 import { TierBadge } from '../components/TierBadge';
 import { api } from '../lib/api';
-import { VOTABLE_CATEGORIES, DEFAULT_CATEGORY, findCategory } from '../lib/categories';
+import { VOTABLE_CATEGORIES, defaultCategory, findCategory } from '../lib/categories';
 import { TIERS } from '../lib/tiers';
 import type { BoardItem, BoardPosition, FriendProfile } from '../lib/types';
 
@@ -120,7 +120,7 @@ function Common({ profile }: { profile: FriendProfile }) {
 export function FriendPage() {
   const { id = '' } = useParams();
   const [params, setParams] = useSearchParams();
-  const category = findCategory(params.get('category') ?? '') ?? DEFAULT_CATEGORY;
+  const category = findCategory(params.get('category') ?? '') ?? defaultCategory();
   const view: View = (['common', 'suggestions'] as const).find((v) => v === params.get('view')) ?? 'ranking';
   const [profile, setProfile] = useState<FriendProfile | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -142,7 +142,7 @@ export function FriendPage() {
     const p: Record<string, string> = {};
     const c = next.category ?? category.slug;
     const v = next.view ?? view;
-    if (c !== DEFAULT_CATEGORY.slug) p.category = c;
+    if (c !== defaultCategory().slug) p.category = c;
     if (v !== 'ranking') p.view = v;
     setParams(p, { replace: true });
   };

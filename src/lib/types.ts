@@ -1,3 +1,4 @@
+import type { Category } from './categories';
 import type { Tier } from './tiers';
 
 /** What an item is, without a score (scores belong to a leaderboard). */
@@ -67,6 +68,17 @@ export interface Coins {
   daily_amount: number;
   votes_amount: number;
   votes_step: number;
+  /** coins for finishing a category's first "which have you seen?" grid */
+  setup_amount: number;
+  /** all votes ever (for the "save your account" nudge) */
+  votes: number;
+  guest: boolean;
+}
+
+/** The "which have you seen?" grid: first visit of a category, or items added since the last one. */
+export interface Setup {
+  mode: 'first' | 'new';
+  items: ItemInfo[];
 }
 
 export interface Streak {
@@ -182,6 +194,12 @@ export interface Account {
 
 export interface Api {
   readonly mode: 'supabase' | 'mock';
+  /** Visible categories (public.categories), read once at start-up. */
+  listCategories(): Promise<Category[]>;
+  /** What the setup grid should ask now in this category; null = nothing. */
+  getSetup(categorySlug: string): Promise<Setup | null>;
+  /** Answer of the grid: seen = ticked items, shown = all items it showed (the rest become not seen). */
+  finishSetup(categorySlug: string, shown: string[], seen: string[]): Promise<Coins>;
   getMatchup(categorySlug: string): Promise<Matchup>;
   vote(matchupId: string, winnerId: string): Promise<VoteResult>;
   getLeaderboard(categorySlug: string, board?: Board): Promise<RankedItem[]>;

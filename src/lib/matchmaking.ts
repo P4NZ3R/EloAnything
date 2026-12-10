@@ -12,18 +12,25 @@ export interface Candidate {
   id: string;
   score: number;
   matches: number;
+  /** the user ticked it as seen in the setup grid */
+  seen?: boolean;
 }
 
-/** Unranked items first, then fewest matches (with jitter). */
+/** Items the user marked as seen first, then unranked items, then fewest matches (with jitter). */
 function priorityOrder<T extends Candidate>(items: T[], rnd: () => number, minMatches: number): T[] {
   return items
-    .map((item) => ({ item, ranked: item.matches >= minMatches ? 1 : 0, key: item.matches + rnd() * JITTER }))
-    .sort((x, y) => x.ranked - y.ranked || x.key - y.key)
+    .map((item) => ({
+      item,
+      unseen: item.seen ? 0 : 1,
+      ranked: item.matches >= minMatches ? 1 : 0,
+      key: item.matches + rnd() * JITTER,
+    }))
+    .sort((x, y) => x.unseen - y.unseen || x.ranked - y.ranked || x.key - y.key)
     .map((x) => x.item);
 }
 
 /**
- * A: unranked items first, then fewest matches (newly added items get priority), with a little jitter.
+ * A: items the user marked as seen first, then unranked items, then fewest matches (newly added items get priority), with a little jitter.
  * B: an item the user has not compared with A yet; within MATCH_RANGE ELO of A when possible (same ordering),
  *    otherwise one of the 3 closest scores. If A has no opponent left, the next A is tried.
  */

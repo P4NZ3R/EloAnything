@@ -3,11 +3,24 @@ import { api } from '../lib/api';
 import { onCoins } from '../lib/events';
 import type { Coins } from '../lib/types';
 
+// one request per page load, shared by every component that shows coins
+let latest: Coins | null = null;
+let loading: Promise<Coins | null> | null = null;
+onCoins((c) => {
+  latest = c;
+});
+
 /** Shared coin state: loaded once, then updated by every vote's answer (no polling). */
 export function useCoins(): Coins | null {
-  const [coins, setCoins] = useState<Coins | null>(null);
+  const [coins, setCoins] = useState<Coins | null>(latest);
   useEffect(() => {
-    api.getCoins().then(setCoins, () => {});
+    if (!latest) {
+      loading ??= api.getCoins().catch(() => null);
+      loading.then((c) => {
+        if (c && !latest) latest = c;
+        setCoins(latest);
+      });
+    }
     return onCoins(setCoins);
   }, []);
   return coins;
