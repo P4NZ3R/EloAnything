@@ -269,8 +269,29 @@ export function createMockApi(): Api {
       return offered.length ? { mode: 'first', items: offered } : null;
     },
 
-    async finishSetup(categorySlug, shown, seen) {
+    async reviewSetup(categorySlug) {
       const state = load();
+      const seen = new Set(state.seen ?? []);
+      const votedIds = new Set(Object.keys(state.votes ?? {}).flatMap((k) => k.split('|')));
+      const items = (state.items[categorySlug] ?? [])
+        .slice()
+        .sort((a, b) => b.matches - a.matches || b.score - a.score || a.title.localeCompare(b.title))
+        .filter((i, pos) => pos < 100 || seen.has(i.id) || state.unseen.includes(i.id))
+        .slice(0, 300)
+        .map((i) => ({ ...toItem(i), seen: seen.has(i.id) || (votedIds.has(i.id) && !state.unseen.includes(i.id)) }));
+      return { mode: 'review', items };
+    },
+
+    async finishSetup(categorySlug, shown, seen, review = false) {
+      const state = load();
+      if (review) {
+        state.seen = [...new Set([...(state.seen ?? []), ...seen])].filter((id) => !shown.includes(id) || seen.includes(id));
+        state.unseen = [...new Set([...state.unseen, ...shown])].filter((id) => !seen.includes(id));
+        save(state);
+        const coins = coinState(state);
+        announceCoins(coins);
+        return coins;
+      }
       state.seen = [...new Set([...(state.seen ?? []), ...seen])];
       for (const id of shown) if (!seen.includes(id) && !state.unseen.includes(id)) state.unseen.push(id);
       const first = !(state.setups ?? []).includes(categorySlug);

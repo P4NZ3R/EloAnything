@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, Navigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useCoins } from '../components/CoinBadge';
 import { DuelStats } from '../components/DuelStats';
 import { SetupGrid } from '../components/SetupGrid';
@@ -52,29 +52,34 @@ export function VotePage() {
   const [setup, setSetup] = useState<Setup | null | undefined>(undefined);
   const [open, setOpen] = useState(false);
 
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const review = params.has('review'); // from the Account page: "Review what you've seen"
+
   useEffect(() => {
     setSetup(undefined);
     setOpen(false);
     if (!category) return;
     let stale = false;
-    api.getSetup(category.slug).then(
+    (review ? api.reviewSetup(category.slug) : api.getSetup(category.slug)).then(
       (s) => !stale && setSetup(s),
       () => !stale && setSetup(null),
     );
     return () => {
       stale = true;
     };
-  }, [category]);
+  }, [category, review]);
 
   if (!category) return <Navigate to="/" replace />;
   if (setup === undefined) return <section className="vote" aria-busy="true" />;
-  if (setup && (setup.mode === 'first' || open)) {
+  if (setup && (setup.mode !== 'new' || open)) {
     return (
       <SetupGrid
         category={category}
         setup={setup}
         reward={coins?.setup_amount ?? null}
         onDone={() => {
+          if (review) return navigate('/account');
           setSetup(null);
           setOpen(false);
         }}

@@ -88,6 +88,9 @@ new items start at 1000). Games: `npm run import:games` (see Commands).
   matches: ticked = `user_seen`, the rest = `user_unseen` (restorable on the Account page). `category_setups` records
   it; the first finished grid of a category pays `coins_setup` (50); "Skip" pays nothing.
 - Later the same grid offers items added since `category_setups.done_at` (a "N new ...: which have you seen?" link).
+- "Review what you've seen" (Account page, `/vote/<slug>?review`): `review_setup()` reopens the grid with the current
+  answers pre-ticked (seen, or voted and not "not seen"); `finish_setup(..., p_review => true)` applies changes both ways,
+  no coins, `done_at` unchanged.
 - Users who voted in a category before the grid existed skip it. Mock mode: first grid only.
 - Guests with 20+ votes see a "add your email" nudge on the Vote page (`coin_state().guest` / `votes`).
 

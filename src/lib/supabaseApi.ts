@@ -89,9 +89,21 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
       return (data ?? null) as Setup | null;
     },
 
-    async finishSetup(categorySlug, shown, seen) {
+    async reviewSetup(categorySlug) {
       await ensureUser();
-      const { data, error } = await db.rpc('finish_setup', { p_category_slug: categorySlug, p_shown: shown, p_seen: seen });
+      const { data, error } = await db.rpc('review_setup', { p_category_slug: categorySlug });
+      if (error) throw new Error(error.message);
+      return data as Setup;
+    },
+
+    async finishSetup(categorySlug, shown, seen, review = false) {
+      await ensureUser();
+      const { data, error } = await db.rpc('finish_setup', {
+        p_category_slug: categorySlug,
+        p_shown: shown,
+        p_seen: seen,
+        p_review: review,
+      });
       if (error) throw new Error(error.message);
       announceCoins(data as Coins);
       return data as Coins;

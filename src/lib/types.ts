@@ -75,10 +75,11 @@ export interface Coins {
   guest: boolean;
 }
 
-/** The "which have you seen?" grid: first visit of a category, or items added since the last one. */
+/** The "which have you seen?" grid: first visit of a category, items added since the last one, or a review. */
 export interface Setup {
-  mode: 'first' | 'new';
-  items: ItemInfo[];
+  mode: 'first' | 'new' | 'review';
+  /** seen: pre-ticked (review only) */
+  items: (ItemInfo & { seen?: boolean })[];
 }
 
 export interface Streak {
@@ -199,7 +200,9 @@ export interface Api {
   /** What the setup grid should ask now in this category; null = nothing. */
   getSetup(categorySlug: string): Promise<Setup | null>;
   /** Answer of the grid: seen = ticked items, shown = all items it showed (the rest become not seen). */
-  finishSetup(categorySlug: string, shown: string[], seen: string[]): Promise<Coins>;
+  finishSetup(categorySlug: string, shown: string[], seen: string[], review?: boolean): Promise<Coins>;
+  /** "Review what you've seen": the grid with the current answers pre-ticked. */
+  reviewSetup(categorySlug: string): Promise<Setup>;
   getMatchup(categorySlug: string): Promise<Matchup>;
   vote(matchupId: string, winnerId: string): Promise<VoteResult>;
   getLeaderboard(categorySlug: string, board?: Board): Promise<RankedItem[]>;

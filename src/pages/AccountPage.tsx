@@ -258,9 +258,12 @@ export function AccountPage() {
           const list = unseen[c.slug] ?? [];
           return (
             <div key={c.slug}>
-              <h2>
-                {c.name} you haven’t {c.seenWord}
-              </h2>
+              <div className="account__cat">
+                <h2>
+                  {c.name} you haven’t {c.seenWord}
+                </h2>
+                <Link to={`/vote/${c.slug}?review`}>Review what you’ve {c.seenWord} →</Link>
+              </div>
               {list.length === 0 && (
                 <p className="notice">Nothing here. Use “Not {c.seenWord}” while voting to hide one.</p>
               )}

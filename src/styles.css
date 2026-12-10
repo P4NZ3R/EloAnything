@@ -549,3 +549,5 @@ main { flex: 1; }
   margin: 0 auto 12px; padding: 8px 12px; background: var(--surface); border-radius: 12px; font-size: 0.9rem;
 }
 .nudge--button { border: 0; color: var(--accent); font: inherit; font-size: 0.9rem; cursor: pointer; justify-content: center; }
+.account__cat { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.account__cat a { color: var(--accent); font-size: 0.9rem; }

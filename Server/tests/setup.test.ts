@@ -78,6 +78,37 @@ describe('first-time setup', () => {
     expect((await finish(db, U, [films[0]], [films[0]]))).toMatchObject({ balance: 50, guest: false });
   });
 
+  test('review: current answers pre-ticked, changes both ways, no coins, keeps the "new items" date', async () => {
+    const shown = (await getSetup(db, U))!.items.map((i) => i.id);
+    await finish(db, U, shown, shown.slice(0, 2)); // 2 seen, 4 not seen
+    const m = await matchup(db, U);
+    await asUser(db, U, (tx) => tx.query('select vote($1, $2)', [m.matchup_id, m.items[0].id]));
+    const doneAt = (await db.query<{ d: string }>('select done_at::text as d from category_setups')).rows[0].d;
+
+    const review = () =>
+      asUser(db, U, async (tx) =>
+        (await tx.query<{ r: { mode: string; items: { id: string; seen: boolean }[] } }>(`select review_setup('films') as r`)).rows[0].r);
+    const r = await review();
+    expect(r.mode).toBe('review');
+    expect(r.items).toHaveLength(6);
+    const ticked = r.items.filter((i) => i.seen).map((i) => i.id);
+    expect(new Set(ticked)).toEqual(new Set([shown[0], shown[1], ...m.items.map((i) => i.id)]));
+
+    // untick a seen one (also a voted one), tick a "not seen" one
+    const voted = m.items[0].id;
+    const keep = ticked.filter((id) => id !== shown[0] && id !== voted);
+    const notSeenBefore = r.items.find((i) => !i.seen)!.id;
+    const c = await asUser(db, U, async (tx) =>
+      (await tx.query<{ c: { balance: number } }>('select finish_setup($1, $2, $3, true) as c',
+        ['films', r.items.map((i) => i.id), [...keep, notSeenBefore]])).rows[0].c);
+    expect(c.balance).toBe(50); // no new coins
+
+    const after = await review();
+    expect(new Set(after.items.filter((i) => i.seen).map((i) => i.id))).toEqual(new Set([...keep, notSeenBefore]));
+    expect((await db.query('select 1 from user_unseen where user_id = $1 and item_id = $2', [U, voted])).rows).toHaveLength(1);
+    expect((await db.query<{ d: string }>('select done_at::text as d from category_setups')).rows[0].d).toBe(doneAt);
+  });
+
   test('seen items are matched first', async () => {
     await finish(db, U, [films[3], films[11]], [films[3], films[11]]);
     for (let i = 0; i < 3; i++) {

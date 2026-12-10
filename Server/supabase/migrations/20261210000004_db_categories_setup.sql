@@ -10,6 +10,7 @@
 -- best-known items (most global matches); finish_setup() marks the ticked ones as seen (user_seen) and the others
 -- as not seen (user_unseen), records category_setups and pays coins_setup (50) once per category.
 -- Later, get_setup() offers items added since the user's last setup ("new since your last visit").
+-- review_setup() reopens the grid any time (Account page) with the current answers pre-ticked.
 -- Users who already voted in a category before this migration skip the grid.
 -- Matchmaking: items the user marked as seen are picked first (A, and B within range). Mirror: src/lib/matchmaking.ts.
 -- Load: one small request when the vote page opens, one per finished grid; tables of one row per user x item ticked.
@@ -118,8 +119,51 @@ begin
   return json_build_object('mode', case when v_since is null then 'first' else 'new' end, 'items', v_items);
 end $$;
 
+-- "Review what you've seen": the best-known items plus every item the user already answered, each with `seen`
+-- (ticked as seen, or voted and not marked not seen). Answered with finish_setup(..., p_review => true).
+create or replace function public.review_setup(p_category_slug text)
+returns json language plpgsql stable security definer set search_path = public as $$
+declare
+  v_uid  uuid := auth.uid();
+  v_cat  uuid;
+  v_pool uuid;
+begin
+  if v_uid is null then
+    raise exception 'Not signed in';
+  end if;
+  select id into v_cat from categories where slug = p_category_slug and not is_container and not hidden;
+  if v_cat is null then
+    raise exception 'Unknown category %', p_category_slug;
+  end if;
+  select id into v_pool from pools where category_id = v_cat and kind = 'global';
+
+  return (
+    with ranked as (
+      select i.*, row_number() over (order by i.matches desc, i.score desc, i.title) as pos
+        from pool_items(v_pool) i
+    ), picked as (
+      select r.*,
+             exists (select 1 from user_unseen u where u.user_id = v_uid and u.item_id = r.id) as is_unseen,
+             exists (select 1 from user_seen s where s.user_id = v_uid and s.item_id = r.id) as is_seen,
+             exists (select 1 from votes v where v.user_id = v_uid and v.category_id = v_cat
+                                            and r.id in (v.winner_id, v.loser_id)) as voted
+        from ranked r
+    )
+    select json_build_object('mode', 'review', 'items', coalesce(json_agg(json_build_object(
+             'id', p.id, 'title', p.title, 'subtitle', p.subtitle, 'image_url', p.image_url,
+             'seen', p.is_seen or (p.voted and not p.is_unseen)) order by p.pos), '[]'))
+      from (select * from picked
+             where pos <= setting('setup_items') or is_seen or is_unseen
+             order by pos
+             limit setting('setup_items') * 3) p
+  );
+end $$;
+
 -- The user's answer: p_seen = ticked items, p_shown = every item the grid showed (the rest become not seen).
-create or replace function public.finish_setup(p_category_slug text, p_shown uuid[], p_seen uuid[])
+-- p_review (review_setup's grid): unticking also removes "seen", and a voted item can become not seen;
+-- it does not count as a setup (no coins, the "new items" date is kept).
+create or replace function public.finish_setup(p_category_slug text, p_shown uuid[], p_seen uuid[],
+                                               p_review boolean default false)
 returns json language plpgsql security definer set search_path = public as $$
 declare
   v_uid   uuid := auth.uid();
@@ -133,7 +177,7 @@ begin
   if v_cat is null then
     raise exception 'Unknown category %', p_category_slug;
   end if;
-  if coalesce(array_length(p_shown, 1), 0) > setting('setup_items') then
+  if coalesce(array_length(p_shown, 1), 0) > setting('setup_items') * 3 then
     raise exception 'Too many items';
   end if;
 
@@ -144,8 +188,17 @@ begin
   insert into user_unseen (user_id, item_id)
   select v_uid, i.id from items i
    where i.category_id = v_cat and i.id = any(p_shown) and not i.id = any(coalesce(p_seen, '{}'))
-     and not exists (select 1 from votes v where v.user_id = v_uid and i.id in (v.winner_id, v.loser_id))
+     and (p_review
+          or not exists (select 1 from votes v where v.user_id = v_uid and i.id in (v.winner_id, v.loser_id)))
   on conflict do nothing;
+
+  if p_review then
+    delete from user_unseen
+     where user_id = v_uid and item_id = any(p_shown) and item_id = any(coalesce(p_seen, '{}'));
+    delete from user_seen
+     where user_id = v_uid and item_id = any(p_shown) and not item_id = any(coalesce(p_seen, '{}'));
+    return coin_state(v_uid);
+  end if;
 
   v_first := not exists (select 1 from category_setups where user_id = v_uid and category_id = v_cat);
   insert into category_setups (user_id, category_id) values (v_uid, v_cat)
@@ -299,6 +352,8 @@ end $$;
 
 
 revoke all on function public.get_setup(text)                    from public, anon;
-revoke all on function public.finish_setup(text, uuid[], uuid[]) from public, anon;
+revoke all on function public.finish_setup(text, uuid[], uuid[], boolean) from public, anon;
+revoke all on function public.review_setup(text)                 from public, anon;
 grant execute on function public.get_setup(text)                 to authenticated;
-grant execute on function public.finish_setup(text, uuid[], uuid[]) to authenticated;
+grant execute on function public.finish_setup(text, uuid[], uuid[], boolean) to authenticated;
+grant execute on function public.review_setup(text)              to authenticated;
