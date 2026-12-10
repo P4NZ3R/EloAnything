@@ -165,7 +165,7 @@ export function RankingPage() {
       )}
 
       <p className="ranking__total">
-        Missing something? <Link to="/suggest">Suggest a film or series →</Link>
+        Missing something? <Link to="/suggest">Suggest one →</Link>
       </p>
 
       {items && items.length > 0 && (

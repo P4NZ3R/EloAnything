@@ -7,7 +7,9 @@ import { searchWikipedia, type WikiResult } from '../lib/wikiSearch';
 
 const DEBOUNCE_MS = 450;
 
-/** /suggest — search Wikipedia and ask for a film / series to be added. */
+/** /suggest — search Wikipedia and ask for a film, series or game to be added. */
+const KIND_LABEL = { film: 'Film', series: 'TV series', videogame: 'Video game', boardgame: 'Board game' } as const;
+
 export function SuggestPage() {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<WikiResult[] | null>(null);
@@ -73,9 +75,9 @@ export function SuggestPage() {
 
   return (
     <section className="account">
-      <h1>Suggest a film or series</h1>
+      <h1>Suggest something</h1>
       <p className="form-note">
-        Anything with an English Wikipedia article as a film or TV series can be added. It joins the vote right away
+        Anything with an English Wikipedia article as a film, TV series, video game or board game can be added. It joins the vote right away
         and gets matched first until it has a rank. You need an account (email) to suggest, up to 5 a day.
       </p>
       <input
@@ -84,11 +86,11 @@ export function SuggestPage() {
         autoFocus
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        placeholder="Search a title, e.g. Amélie"
+        placeholder="Search a title, e.g. Amélie or Catan"
         aria-label="Search Wikipedia"
       />
       {error && <p className="notice notice--error">{error}</p>}
-      {results && results.length === 0 && <p className="notice">No film or TV series found on Wikipedia.</p>}
+      {results && results.length === 0 && <p className="notice">No film, series or game found on Wikipedia.</p>}
       {results && results.length > 0 && (
         <ul className="ranking__list">
           {results.map((r) => (
@@ -97,7 +99,7 @@ export function SuggestPage() {
               <span className="row__title">
                 {r.title}
                 <small>
-                  {r.kind === 'series' ? 'TV series' : 'Film'}
+                  {KIND_LABEL[r.kind]}
                   {r.description ? ` · ${r.description}` : ''}
                 </small>
               </span>

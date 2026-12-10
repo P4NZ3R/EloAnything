@@ -5,13 +5,19 @@
  * Kind of work from a Wikipedia short description. Keep in sync with kindFromDescription() in
  * scripts/lib/wiki.mjs and public.wiki_kind() in Server/supabase/migrations.
  */
-export function kindFromDescription(desc = ''): 'film' | 'series' | 'franchise' | null {
+export type Kind = 'film' | 'series' | 'videogame' | 'boardgame';
+
+export function kindFromDescription(desc = ''): Kind | 'franchise' | null {
   // people, companies, festivals...: "film producer", "anime director", "film studio", "(born 1948)"
-  if (/\b(?:films?|movies?|television|tv|anime|animation|animated|cartoons?|series|sitcom)\s+(?:producers?|directors?|actors?|actress(?:es)?|writers?|screenwriters?|composers?|animators?|cinematographers?|editors?|critics?|journalists?|presenters?|hosts?|personality|personalities|executives?|stars?|makers?|historians?|scholars?|studios?|company|companies|distributors?|networks?|channels?|stations?|festivals?|awards?|schools?|magazines?|conventions?|genres?|industry|score|format)\b|\bborn\b/i.test(desc)) return null;
+  if (/\b(?:films?|movies?|television|tv|anime|animation|animated|cartoons?|series|sitcom|games?)\s+(?:producers?|directors?|actors?|actress(?:es)?|writers?|screenwriters?|composers?|animators?|cinematographers?|editors?|critics?|journalists?|presenters?|hosts?|personality|personalities|executives?|stars?|makers?|historians?|scholars?|studios?|company|companies|distributors?|networks?|channels?|stations?|festivals?|awards?|schools?|magazines?|conventions?|genres?|industry|score|format|developers?|designers?|publishers?|consoles?|engines?)\b|\bborn\b/i.test(desc)) return null;
   if (/television film|\btv film|anime film|animated film/i.test(desc)) return 'film';
+  if (/video game series|video game franchise|game series|series of (?:video )?games/i.test(desc)) return 'franchise';
+  if (/\bvideo ?game\b/i.test(desc)) return 'videogame';
+  if (/\b(?:board|tabletop|card|dice) game\b/i.test(desc)) return 'boardgame';
+  if (/\b(?:action|platform|puzzle|racing|shooter|role-playing|adventure|sandbox|survival|fighting|stealth|rhythm|simulation|strategy|sports|horror) game\b/i.test(desc)) return 'videogame';
   if (/film series|franchise|trilogy|series of films/i.test(desc)) return 'franchise';
   if (/television|\btv\b|miniseries|sitcom|anime|web series|streaming/i.test(desc)) return 'series';
-  if (/soundtrack|album|\bsong\b|manga|comic|novel|\bbook\b|video game|character|episode|season/i.test(desc)) return null;
+  if (/soundtrack|album|\bsong\b|manga|comic|novel|\bbook\b|character|episode|season/i.test(desc)) return null;
   if (/\bseries\b/i.test(desc)) return 'series';
   if (/\bfilm\b|\bmovie\b/i.test(desc)) return 'film';
   return null;
@@ -21,7 +27,7 @@ export interface WikiResult {
   qid: string;
   title: string;
   description: string;
-  kind: 'film' | 'series';
+  kind: Kind;
   year: string | null;
   thumb: string | null;
 }
@@ -34,7 +40,7 @@ interface Page {
   thumbnail?: { source: string };
 }
 
-/** Films and TV series matching a title (one Wikipedia API call). */
+/** Films, TV series, video games and board games matching a title (one Wikipedia API call). */
 export async function searchWikipedia(query: string, signal?: AbortSignal): Promise<WikiResult[]> {
   const params = new URLSearchParams({
     action: 'query',
@@ -58,7 +64,7 @@ export async function searchWikipedia(query: string, signal?: AbortSignal): Prom
     .flatMap((p) => {
       const kind = kindFromDescription(p.description);
       const qid = p.pageprops?.wikibase_item;
-      if (!qid || (kind !== 'film' && kind !== 'series')) return [];
+      if (!qid || !kind || kind === 'franchise') return [];
       return [{
         qid,
         title: p.title.replace(/\s*\([^)]*\)\s*$/, ''),

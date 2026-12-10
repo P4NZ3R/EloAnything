@@ -10,6 +10,10 @@
    containers only. Game covers from Wikipedia (lead image, infobox fallback). Starting list: top ~200 games from
    Steam + Wikipedia. `/suggest` accepts video games and board games.
 
+4. **First-time setup (FTUE)** – requested 2026-12-10, details to agree: before the first vote in a category, a
+   grid of its ~100 best-known items; the user taps the ones they have seen, the rest become "not seen" (restorable on
+   the Account page), then voting starts.
+
 ## Later: ways to spend coins (pick some)
 
 - [ ] **Streak freeze** – protects the streak for one missed day.

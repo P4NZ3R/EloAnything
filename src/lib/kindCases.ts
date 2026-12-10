@@ -1,4 +1,6 @@
-export const KIND_CASES: [string, 'film' | 'series' | 'franchise' | null][] = [
+import type { Kind } from './wikiSearch';
+
+export const KIND_CASES: [string, Kind | 'franchise' | null][] = [
   ['2010 film by Christopher Nolan', 'film'],
   ['1995 film by Bryan Singer', 'film'],
   ['2018 Marvel Studios film', 'film'],
@@ -11,7 +13,18 @@ export const KIND_CASES: [string, 'film' | 'series' | 'franchise' | null][] = [
   ['Japanese anime television series', 'series'],
   ['film series', 'franchise'],
   ['1950 novel', null],
-  ['video game', null],
+  ['video game', 'videogame'],
+  ['2017 video game', 'videogame'],
+  ['2011 action role-playing game', 'videogame'],
+  ['Video game series', 'franchise'],
+  ['Multi-player competitive board game', 'boardgame'],
+  ['2017 cooperative strategy role-playing board game', 'boardgame'],
+  ['Collectible card game', 'boardgame'],
+  ['2019 board game about birds', 'boardgame'],
+  ['Japanese video game developer', null],
+  ['American board game designer (born 1960)', null],
+  ['Video game console by Nintendo', null],
+  ['2023 animated film based on the video game series', 'film'],
   ['', null],
   // people, companies, events
   ['Japanese film producer (born 1948)', null],

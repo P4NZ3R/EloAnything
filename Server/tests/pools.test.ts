@@ -182,8 +182,8 @@ describe('pools', () => {
   });
 
   test('a new category gets its global pool', async () => {
-    await db.exec(`insert into categories (slug, name) values ('games', 'Games')`);
-    const { rows } = await db.query(`select p.kind from pools p join categories c on c.id = p.category_id where c.slug = 'games'`);
+    await db.exec(`insert into categories (slug, name) values ('podcasts', 'Podcasts')`);
+    const { rows } = await db.query(`select p.kind from pools p join categories c on c.id = p.category_id where c.slug = 'podcasts'`);
     expect(rows).toEqual([{ kind: 'global' }]);
   });
 });

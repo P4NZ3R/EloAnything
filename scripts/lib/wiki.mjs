@@ -22,6 +22,13 @@ async function getJson(url, init = {}) {
   }
 }
 
+/** Run a Wikidata SPARQL query; returns the result bindings. */
+export async function sparql(query) {
+  const url = `https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(query)}`;
+  const data = await getJson(url, { headers: { accept: 'application/sparql-results+json' } });
+  return data?.results?.bindings ?? [];
+}
+
 /** Most widespread films on Wikidata (popularity ~ number of Wikipedia editions). */
 export async function topFilms({ limit = 300, minSitelinks = 40 } = {}) {
   const query = `
@@ -66,11 +73,15 @@ const norm = normalizeTitle;
 /** Kind of work from a Wikipedia short description ("2010 film by ...", "American television series"). */
 export function kindFromDescription(desc = '') {
   // people, companies, festivals...: "film producer", "anime director", "film studio", "(born 1948)"
-  if (/\b(?:films?|movies?|television|tv|anime|animation|animated|cartoons?|series|sitcom)\s+(?:producers?|directors?|actors?|actress(?:es)?|writers?|screenwriters?|composers?|animators?|cinematographers?|editors?|critics?|journalists?|presenters?|hosts?|personality|personalities|executives?|stars?|makers?|historians?|scholars?|studios?|company|companies|distributors?|networks?|channels?|stations?|festivals?|awards?|schools?|magazines?|conventions?|genres?|industry|score|format)\b|\bborn\b/i.test(desc)) return null;
+  if (/\b(?:films?|movies?|television|tv|anime|animation|animated|cartoons?|series|sitcom|games?)\s+(?:producers?|directors?|actors?|actress(?:es)?|writers?|screenwriters?|composers?|animators?|cinematographers?|editors?|critics?|journalists?|presenters?|hosts?|personality|personalities|executives?|stars?|makers?|historians?|scholars?|studios?|company|companies|distributors?|networks?|channels?|stations?|festivals?|awards?|schools?|magazines?|conventions?|genres?|industry|score|format|developers?|designers?|publishers?|consoles?|engines?)\b|\bborn\b/i.test(desc)) return null;
   if (/television film|\btv film|anime film|animated film/i.test(desc)) return 'film';
+  if (/video game series|video game franchise|game series|series of (?:video )?games/i.test(desc)) return 'franchise';
+  if (/\bvideo ?game\b/i.test(desc)) return 'videogame';
+  if (/\b(?:board|tabletop|card|dice) game\b/i.test(desc)) return 'boardgame';
+  if (/\b(?:action|platform|puzzle|racing|shooter|role-playing|adventure|sandbox|survival|fighting|stealth|rhythm|simulation|strategy|sports|horror) game\b/i.test(desc)) return 'videogame';
   if (/film series|franchise|trilogy|series of films/i.test(desc)) return 'franchise';
   if (/television|\btv\b|miniseries|sitcom|anime|web series|streaming/i.test(desc)) return 'series';
-  if (/soundtrack|album|\bsong\b|manga|comic|novel|\bbook\b|video game|character|episode|season/i.test(desc)) return null;
+  if (/soundtrack|album|\bsong\b|manga|comic|novel|\bbook\b|character|episode|season/i.test(desc)) return null;
   if (/\bseries\b/i.test(desc)) return 'series';
   if (/\bfilm\b|\bmovie\b/i.test(desc)) return 'film';
   return null;

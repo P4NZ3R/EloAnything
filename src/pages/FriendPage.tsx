@@ -3,7 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Poster } from '../components/Poster';
 import { TierBadge } from '../components/TierBadge';
 import { api } from '../lib/api';
-import { CATEGORIES, DEFAULT_CATEGORY, findCategory } from '../lib/categories';
+import { VOTABLE_CATEGORIES, DEFAULT_CATEGORY, findCategory } from '../lib/categories';
 import { TIERS } from '../lib/tiers';
 import type { BoardItem, BoardPosition, FriendProfile } from '../lib/types';
 
@@ -185,7 +185,7 @@ export function FriendPage() {
       </div>
 
       <div className="board-toggle" role="tablist" aria-label="Category">
-        {CATEGORIES.map((c) => (
+        {VOTABLE_CATEGORIES.map((c) => (
           <button
             key={c.slug}
             type="button"

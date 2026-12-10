@@ -22,6 +22,7 @@ Every item has an ELO score; the first category is **films**, more subjects come
   in-process Postgres (PGlite, Supabase auth/roles stubbed in `Server/tests/db.ts`) and check votes, pools,
   SQL ELO = TS ELO, recompute, reset and RLS. Add a test there for every schema change.
 - `npm run import:films -- --limit 300` – import the most widespread films from Wikidata with Wikipedia posters (`--dry-run` to preview without Supabase)
+- `npm run import:games` – video games (Steam most played + most widespread on Wikipedia) and board games (most widespread on Wikipedia) with Wikipedia covers into `src/data/seed.json`; `--supabase` to insert (after the game categories migration is live)
 - `npm run import:list` – match `data/titles.csv` (CSV `Title,Type,Year`; Type = Film/Series, Year optional) to Wikidata, fetch posters, write `src/data/seed.json` (demo data) and `data/match-report.md` (rows to check); add `--supabase` to also insert into the DB
 - `npm run db:seed` – insert the items of `src/data/seed.json` into Supabase (new items only, scores untouched)
 - `npm run posters:backfill` – find Wikipedia posters for items that have none
@@ -30,11 +31,13 @@ Every item has an ELO score; the first category is **films**, more subjects come
 Without `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` the app runs in **mock mode**
 (`src/lib/mockApi.ts`, items from `src/data/seed.json`, votes in localStorage) so the UI can be developed offline.
 
-Categories: `films` and `series` (`src/lib/categories.ts` + `public.categories`). Categories can be nested
-(`parent` in TS, `parent_id` in SQL): every category, top-level or sub, has its **own pools** (see below) with their own
-scores and ranking. The UI shows top-level tabs and, when the selected one has children, a row of subcategory tabs.
-To add items, append rows to
-`data/titles.csv` and rerun `npm run import:list` (existing demo votes are kept; new items start at 1000).
+Categories (`src/lib/categories.ts` + `public.categories`): **Movies & TV** (`movies-tv`: `films`, `series`) and
+**Games** (`games`: `videogames`, `boardgames`). Categories can be nested (`parent` in TS, `parent_id` in SQL): every
+category with items has its **own pools** (see below) with their own scores and ranking. A **container**
+(`container` in TS, `is_container` in SQL) only groups subcategories: no items (trigger), no voting; the UI opens its
+first subcategory. The UI shows top-level tabs and, when the selected one has children, a row of subcategory tabs.
+To add films / series, append rows to `data/titles.csv` and rerun `npm run import:list` (existing demo votes are kept;
+new items start at 1000). Games: `npm run import:games` (see Commands).
 
 ## Votes, pools and scores
 

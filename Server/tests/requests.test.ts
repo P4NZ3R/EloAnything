@@ -32,6 +32,13 @@ const FIXTURES: [string, unknown][] = [
   // a series TVmaze does not know: keeps the Wikipedia image
   ['ids=Q1008', entity('Q1008', 'Other Show', 'Other_Show', { P8600: ['999'] })],
   ['titles=Other_Show', page('British sitcom', 'https://upload.wikimedia.org/o.jpg')],
+  // games go to their subcategory
+  ['ids=Q1009', entity('Q1009', 'Some Quest', 'Some_Quest', { P577: ['+2017-03-03T00:00:00Z'] })],
+  ['titles=Some_Quest', page('2017 action role-playing game', 'https://upload.wikimedia.org/q.jpg')],
+  ['ids=Q1010', entity('Q1010', 'Settlers Island', 'Settlers_Island', { P577: ['+1995-01-01T00:00:00Z'] })],
+  ['titles=Settlers_Island', page('Multi-player competitive board game', 'https://upload.wikimedia.org/b.jpg')],
+  ['ids=Q1011', entity('Q1011', 'Game Studio X', 'Game_Studio_X')],
+  ['titles=Game_Studio_X', page('Japanese video game developer', null)],
   // a novel
   ['ids=Q1003', entity('Q1003', 'A Book', 'A_Book')],
   ['titles=A_Book', page('1950 novel by someone', null)],
@@ -87,6 +94,28 @@ describe('item requests', () => {
     expect(await request(db, ACCOUNT, 'Q1002')).toMatchObject({ status: 'added', subtitle: '2015', category: 'series' });
   });
 
+  test('video games and board games go to their subcategory; game companies are rejected', async () => {
+    expect(await request(db, ACCOUNT, 'Q1009')).toMatchObject({ status: 'added', subtitle: '2017', category: 'videogames' });
+    expect(await request(db, ACCOUNT, 'Q1010')).toMatchObject({ status: 'added', subtitle: '1995', category: 'boardgames' });
+    expect(await request(db, ACCOUNT, 'Q1011')).toMatchObject({ status: 'rejected' });
+    const { rows } = await db.query(`select c.slug, i.image_url from items i join categories c on c.id = i.category_id
+                                      where i.external_id in ('Q1009', 'Q1010') order by 1`);
+    expect(rows).toEqual([{ slug: 'boardgames', image_url: 'https://upload.wikimedia.org/b.jpg' },
+                          { slug: 'videogames', image_url: 'https://upload.wikimedia.org/q.jpg' }]);
+  });
+
+  test('container categories hold no items', async () => {
+    await expect(db.exec(`insert into items (category_id, title, external_id)
+                           select id, 'Nope', 'Q55' from categories where slug = 'games'`)).rejects.toThrow(/subcategory/);
+    const { rows } = await db.query(`select c.slug, p.slug as parent from categories c left join categories p on p.id = c.parent_id
+                                      order by c.is_container desc, p.slug nulls first, c.sort_order`);
+    expect(rows).toEqual([
+      { slug: 'movies-tv', parent: null }, { slug: 'games', parent: null },
+      { slug: 'videogames', parent: 'games' }, { slug: 'boardgames', parent: 'games' },
+      { slug: 'films', parent: 'movies-tv' }, { slug: 'series', parent: 'movies-tv' },
+    ]);
+  });
+
   test('series posters come from TVmaze (Wikidata P8600), else Wikipedia', async () => {
     await request(db, ACCOUNT, 'Q1002');
     await request(db, ACCOUNT, 'Q1008');
@@ -127,7 +156,7 @@ describe('item requests', () => {
     const byDesc = await request(db, ACCOUNT, 'Q1006');
     expect(byDesc.status).toBe('rejected');
     const human = await request(db, ACCOUNT, 'Q1007');
-    expect(human).toMatchObject({ status: 'rejected', reason: 'That is a person, not a film or TV series' });
+    expect(human).toMatchObject({ status: 'rejected', reason: 'That is a person, not a film, series or game' });
     const { rows } = await db.query(`select 1 from items where external_id in ('Q1006', 'Q1007')`);
     expect(rows).toHaveLength(0);
   });

@@ -4,7 +4,7 @@ import { CoinsPanel } from '../components/CoinBadge';
 import { GroupsPanel } from '../components/GroupsPanel';
 import { Poster } from '../components/Poster';
 import { api } from '../lib/api';
-import { CATEGORIES } from '../lib/categories';
+import { VOTABLE_CATEGORIES } from '../lib/categories';
 import { onMerge } from '../lib/events';
 import type { Account, ItemInfo } from '../lib/types';
 
@@ -145,8 +145,8 @@ export function AccountPage() {
 
   const load = useCallback(() => {
     api.getAccount().then(setAccount, (e: unknown) => setError(String(e)));
-    Promise.all(CATEGORIES.map((c) => api.listUnseen(c.slug))).then(
-      (lists) => setUnseen(Object.fromEntries(CATEGORIES.map((c, i) => [c.slug, lists[i]]))),
+    Promise.all(VOTABLE_CATEGORIES.map((c) => api.listUnseen(c.slug))).then(
+      (lists) => setUnseen(Object.fromEntries(VOTABLE_CATEGORIES.map((c, i) => [c.slug, lists[i]]))),
       (e: unknown) => setError(String(e)),
     );
   }, []);
@@ -240,7 +240,7 @@ export function AccountPage() {
       {account && (
         <div className="panel panel__row">
           <p>
-            <strong>Missing a film or series?</strong>
+            <strong>Missing a film, series or game?</strong>
             <br />
             <small className="form-note">{account.isGuest ? "Search Wikipedia and add it to the list (needs an email account)." : "Search Wikipedia and add it to the list."}</small>
           </p>
@@ -251,7 +251,7 @@ export function AccountPage() {
       )}
 
       {unseen &&
-        CATEGORIES.map((c) => {
+        VOTABLE_CATEGORIES.map((c) => {
           const list = unseen[c.slug] ?? [];
           return (
             <div key={c.slug}>
