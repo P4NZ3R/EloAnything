@@ -495,3 +495,17 @@ main { flex: 1; }
   .row--compare-head { grid-template-areas: 'thumb you them diff'; grid-template-columns: 36px repeat(3, minmax(0, 1fr)); }
   .row--compare-head > :nth-child(2) { display: none; }
 }
+
+/* ---------- coins ---------- */
+.coins { position: relative; margin-left: 4px; font-size: 0.85rem; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+.coins > span[aria-hidden] { margin-right: 2px; }
+.coins--big { font-size: 1.3rem; margin: 0; }
+.coins__gain {
+  position: absolute; left: 50%; top: -2px; transform: translateX(-50%);
+  color: var(--up); font-weight: 800; pointer-events: none; animation: coin-gain 1.8s ease-out forwards;
+}
+@keyframes coin-gain { 0% { opacity: 0; transform: translate(-50%, 6px); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, 26px); } }
+.coins-panel__rules { list-style: none; margin: 10px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.coins-panel__rules strong { color: var(--accent); }
+.coins-panel__rules small { color: var(--muted); }
+@media (max-width: 480px) { .coins { margin-left: 2px; font-size: 0.75rem; } .coins--big { font-size: 1.2rem; } }

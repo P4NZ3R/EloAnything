@@ -90,6 +90,16 @@ global pool, `rank_min_matches_user` (3) in a personal pool; fewer = "Not ranked
 - Every vote returns `stats`: the duel's community split (since the last reset) and both items' global totals.
   The daily list only shows the split of duels the user already voted (no spoilers).
 
+## Coins (`coin_log` in SQL, `src/lib/coins.ts` in TS: keep in sync)
+
+- Earned server-side only, by triggers: +`coins_daily` (100) for the first `daily_completions` row of a UTC day (any
+  category, once a day), +`coins_per_votes` (5) every `coins_votes_step` (10) votes (all categories, no cap).
+- `coin_log` is the source of truth (balance = sum); earning rows are unique per (user, reason, ref) so they are
+  written once. `recompute_coins(user)` rebuilds earned coins from daily completions + votes (the guest merge does it
+  through a trigger on `votes` updates). Future spending rows use other reasons and are never recomputed.
+- `vote()` / `vote_daily()` return `coins` (balance after the vote); `my_coins()` for the header and Account page.
+  Ways to spend coins: see `TODO.md`.
+
 ## Rank movement
 
 - The first vote of each UTC day in a category (trigger on `votes`) saves its global ranks in `rank_snapshots`

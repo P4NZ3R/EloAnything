@@ -54,6 +54,19 @@ export interface VoteResult {
   winner_score: number;
   loser_score: number;
   stats: VoteStats;
+  /** coin balance after this vote (and after the daily set it may complete) */
+  coins?: Coins;
+}
+
+export interface Coins {
+  balance: number;
+  /** the daily-set bonus was already earned today (UTC) */
+  daily_claimed: boolean;
+  /** votes until the next vote bonus */
+  votes_to_bonus: number;
+  daily_amount: number;
+  votes_amount: number;
+  votes_step: number;
 }
 
 export interface Streak {
@@ -177,6 +190,8 @@ export interface Api {
   getDaily(categorySlug: string): Promise<DailySet>;
   voteDaily(categorySlug: string, slot: number, winnerId: string): Promise<{ vote: VoteResult; daily: DailySet }>;
   getStreak(): Promise<Streak>;
+  /** Coin balance and progress; null before the first vote (no account yet). */
+  getCoins(): Promise<Coins | null>;
 
   /** "Haven't seen it": never show this item to the current user again. */
   markUnseen(itemId: string): Promise<void>;

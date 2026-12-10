@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link } from "react-router-dom";
+import { CoinsPanel } from '../components/CoinBadge';
 import { GroupsPanel } from '../components/GroupsPanel';
 import { Poster } from '../components/Poster';
 import { api } from '../lib/api';
@@ -231,6 +232,8 @@ export function AccountPage() {
           <NameForm current={account.displayName} onSaved={(n) => setAccount({ ...account, displayName: n })} />
         </div>
       )}
+
+      {account && <CoinsPanel />}
 
       {account && <GroupsPanel account={account} />}
 

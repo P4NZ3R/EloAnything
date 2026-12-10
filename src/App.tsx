@@ -1,6 +1,7 @@
 import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { api } from './lib/api';
 import { DEFAULT_CATEGORY, findCategory, rootOf, subcategoriesOf, topCategories } from './lib/categories';
+import { CoinBadge } from './components/CoinBadge';
 import { StreakBadge } from './components/StreakBadge';
 import { AccountPage } from './pages/AccountPage';
 import { DailyPage } from './pages/DailyPage';
@@ -34,7 +35,9 @@ export function App() {
           </NavLink>
           <NavLink to={`/vote/${slug}`}>Vote</NavLink>
           <NavLink to={`/ranking/${slug}`}>Ranking</NavLink>
-          <NavLink to="/account">Account</NavLink>
+          <NavLink to="/account">
+            Account <CoinBadge />
+          </NavLink>
         </nav>
       </header>
 

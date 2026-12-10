@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
-import type { Api, DailySet, FriendProfile, Group, ItemInfo, ItemPage, ItemRequestResult, Matchup, RankedItem, Streak, VoteResult } from './types';
-import { announceMerge } from './events';
+import type { Api, Coins, DailySet, FriendProfile, Group, ItemInfo, ItemPage, ItemRequestResult, Matchup, RankedItem, Streak, VoteResult } from './types';
+import { announceCoins, announceMerge } from './events';
 
 /** A failed email link lands with #error_description=... in the URL: keep it to show on the Account page. */
 function readLinkError(): string | null {
@@ -66,6 +66,7 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
       await ensureUser();
       const { data, error } = await db.rpc('vote', { p_matchup_id: matchupId, p_winner_id: winnerId });
       if (error) throw new Error(error.message);
+      announceCoins((data as VoteResult).coins);
       return data as VoteResult;
     },
 
@@ -100,6 +101,7 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
         p_winner_id: winnerId,
       });
       if (error) throw new Error(error.message);
+      announceCoins((data as { vote: VoteResult }).vote.coins);
       return data as { vote: VoteResult; daily: DailySet };
     },
 
@@ -110,6 +112,14 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
       const { data, error } = await db.rpc('my_streak');
       if (error) throw new Error(error.message);
       return data as Streak;
+    },
+
+    async getCoins() {
+      const { data: session } = await db.auth.getSession();
+      if (!session.session) return null;
+      const { data, error } = await db.rpc('my_coins');
+      if (error) throw new Error(error.message);
+      return data as Coins | null;
     },
 
     async markUnseen(itemId) {

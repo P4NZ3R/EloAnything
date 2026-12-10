@@ -5,7 +5,9 @@ import { pickDailyPairs, streakFrom, utcToday } from './daily';
 import { eloDelta, INITIAL_SCORE } from './elo';
 import { pairKey, pickPair } from './matchmaking';
 import { RANK_MIN_MATCHES, tierFor } from './tiers';
-import type { Api, DailyDuel, DailySet, Item, Matchup, VoteResult } from './types';
+import type { Api, Coins, DailyDuel, DailySet, Item, Matchup, VoteResult } from './types';
+import { COINS_DAILY, COINS_PER_VOTES, COINS_VOTES_STEP, coinsEarned } from './coins';
+import { announceCoins } from './events';
 
 const STORAGE_KEY = 'eloanything.mock.v5';
 
@@ -142,6 +144,20 @@ function dailyState(state: MockState, category: string): DailySet {
   return { day, duels, done, streak: streakFrom(state.completed!) };
 }
 
+/** Same as coin_state() in SQL: everything is derived from the votes and completed days. */
+function coinState(state: MockState): Coins {
+  const votes = Object.keys(state.votes ?? {}).length;
+  const days = state.completed ?? [];
+  return {
+    balance: coinsEarned(votes, days.length),
+    daily_claimed: days.includes(utcToday()),
+    votes_to_bonus: COINS_VOTES_STEP - (votes % COINS_VOTES_STEP),
+    daily_amount: COINS_DAILY,
+    votes_amount: COINS_PER_VOTES,
+    votes_step: COINS_VOTES_STEP,
+  };
+}
+
 export function createMockApi(): Api {
   return {
     mode: 'mock',
@@ -168,6 +184,8 @@ export function createMockApi(): Api {
       const result = castVote(state, m.category, winnerId, winnerId === m.a ? m.b : m.a);
       delete state.open[matchupId];
       save(state);
+      result.coins = coinState(state);
+      announceCoins(result.coins);
       return result;
     },
 
@@ -215,11 +233,17 @@ export function createMockApi(): Api {
       const vote = castVote(state, categorySlug, winnerId, duel[0] === winnerId ? duel[1] : duel[0]);
       const daily = dailyState(state, categorySlug);
       save(state);
+      vote.coins = coinState(state);
+      announceCoins(vote.coins);
       return { vote, daily };
     },
 
     async getStreak() {
       return streakFrom(load().completed ?? []);
+    },
+
+    async getCoins() {
+      return coinState(load());
     },
 
     async markUnseen(itemId) {
