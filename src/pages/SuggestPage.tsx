@@ -93,7 +93,7 @@ export function SuggestPage() {
         <ul className="ranking__list">
           {results.map((r) => (
             <li key={r.qid} className="row row--unseen">
-              <Poster className="row__thumb" title={r.title} imageUrl={r.thumb} />
+              <Poster className="row__thumb" size="small" title={r.title} imageUrl={r.thumb} />
               <span className="row__title">
                 {r.title}
                 <small>

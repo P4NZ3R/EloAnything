@@ -10,6 +10,7 @@
     "test": "vitest run",
     "import:films": "node --env-file-if-exists=.env scripts/import-films.mjs",
     "posters:backfill": "node --env-file-if-exists=.env scripts/backfill-posters.mjs",
+    "posters:series": "node --env-file-if-exists=.env scripts/series-posters.mjs",
     "import:list": "node --env-file-if-exists=.env scripts/import-list.mjs",
     "db:seed": "node --env-file-if-exists=.env scripts/seed-supabase.mjs"
   },

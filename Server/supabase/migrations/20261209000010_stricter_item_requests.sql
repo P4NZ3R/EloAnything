@@ -3,6 +3,9 @@
 --     "anime director", "film studio", "television channel") or "born" -> not a work. Same rule in
 --     kindFromDescription() (src/lib/wikiSearch.ts, scripts/lib/wiki.mjs): keep in sync.
 --   * request_item(): also rejects Wikidata items that are humans (P31 = Q5) or have a date of birth (P569).
+--   * request_item(): series take their poster from TVmaze (Wikidata P8600 = TVmaze show id), because Wikipedia
+--     shows a title card / logo for most series. Falls back to the Wikipedia image. Same rule in the import
+--     scripts (scripts/lib/tvmaze.mjs). TVmaze data is CC BY-SA 4.0 and allows hotlinking its images.
 
 create or replace function public.wiki_kind(p_desc text)
 returns text language sql immutable as $$
@@ -32,6 +35,7 @@ declare
   v_title  text;
   v_year   text;
   v_image  text;
+  v_tvmaze text;
   v_cat    uuid;
   v_item   uuid;
   v_dup    record;
@@ -95,6 +99,16 @@ begin
       from jsonb_array_elements(coalesce(v_entity -> 'claims' -> (case when v_kind = 'series' then 'P577' else 'P580' end), '[]')) c;
   end if;
   v_image := split_part(v_page -> 'thumbnail' ->> 'source', '?', 1);
+  if v_kind = 'series' then
+    v_tvmaze := v_entity -> 'claims' -> 'P8600' -> 0 -> 'mainsnak' -> 'datavalue' ->> 'value';
+    if v_tvmaze ~ '^[0-9]{1,9}$' then
+      begin
+        v_image := coalesce(wiki_fetch('https://api.tvmaze.com/shows/' || v_tvmaze) -> 'image' ->> 'original', v_image);
+      exception when others then
+        null; -- TVmaze down or no such show: keep the Wikipedia image
+      end;
+    end if;
+  end if;
   select id into v_cat from categories where slug = case when v_kind = 'series' then 'series' else 'films' end;
 
   insert into items (category_id, title, subtitle, image_url, external_id)

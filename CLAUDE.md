@@ -25,6 +25,7 @@ Every item has an ELO score; the first category is **films**, more subjects come
 - `npm run import:list` – match `data/titles.csv` (CSV `Title,Type,Year`; Type = Film/Series, Year optional) to Wikidata, fetch posters, write `src/data/seed.json` (demo data) and `data/match-report.md` (rows to check); add `--supabase` to also insert into the DB
 - `npm run db:seed` – insert the items of `src/data/seed.json` into Supabase (new items only, scores untouched)
 - `npm run posters:backfill` – find Wikipedia posters for items that have none
+- `npm run posters:series` – switch series to TVmaze posters (seed.json + live DB with the service-role key; `--dry-run` to preview)
 
 Without `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` the app runs in **mock mode**
 (`src/lib/mockApi.ts`, items from `src/data/seed.json`, votes in localStorage) so the UI can be developed offline.
@@ -138,7 +139,13 @@ Clients can read it, not write it. `RANK_MIN_MATCHES` in `src/lib/tiers.ts` mirr
 
 ## Images
 
-Posters come from **Wikipedia's REST API** (lead image of the film article), film data from **Wikidata** (`external_id` = Wikidata id, e.g. `Q25188`). Both are public APIs: send a descriptive User-Agent (`WIKI_USER_AGENT`) and keep requests throttled. Never scrape sites whose terms forbid it (IMDb, Letterboxd, ...). Shared helpers: `scripts/lib/wiki.mjs`.
+Posters come from **Wikipedia's REST API** (lead image of the film article), film data from **Wikidata** (`external_id` = Wikidata id, e.g. `Q25188`). Both are public APIs: send a descriptive User-Agent (`WIKI_USER_AGENT`) and keep requests throttled.
+**Series** posters come from **TVmaze** (Wikipedia mostly has logos / title cards for series): Wikidata P8600 = TVmaze id
+(scripts also try the IMDb id), else the Wikipedia image. Same rule in `scripts/lib/tvmaze.mjs` and `request_item()`.
+TVmaze data is CC BY-SA (credited in the footer), images may be hotlinked, API limit 20 calls / 10 s.
+The DB stores only image URLs; nothing is stored or served by us. TVmaze originals are big (~600 kB), so `posterSrc()`
+(`src/lib/posterUrl.ts`) loads TVmaze's 210px copy for thumbnails and a 500px WebP from the free `wsrv.nl` proxy for
+cards (falls back to the original if the proxy fails). Never scrape sites whose terms forbid it (IMDb, Letterboxd, ...). Shared helpers: `scripts/lib/wiki.mjs`.
 
 ## Conventions
 

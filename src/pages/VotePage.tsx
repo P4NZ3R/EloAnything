@@ -4,12 +4,13 @@ import { DuelStats } from '../components/DuelStats';
 import { ItemCard, type Reveal } from '../components/ItemCard';
 import { api } from '../lib/api';
 import { findCategory } from '../lib/categories';
+import { posterSrc } from '../lib/posterUrl';
 import type { Item, Matchup, VoteResult } from '../lib/types';
 
 const REVEAL_MS = 1100;
 
 function preloadImages(m: Matchup) {
-  for (const item of m.items) if (item.image_url) new Image().src = item.image_url;
+  for (const item of m.items) if (item.image_url) new Image().src = posterSrc(item.image_url, 'large');
 }
 
 export function VotePage() {

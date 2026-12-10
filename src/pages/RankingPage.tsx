@@ -31,7 +31,7 @@ function Row({ item }: { item: RankedItem }) {
         {item.rank ?? '–'}
         <Movement item={item} />
       </span>
-      <Poster className="row__thumb" title={item.title} imageUrl={item.image_url} />
+      <Poster className="row__thumb" size="small" title={item.title} imageUrl={item.image_url} />
       <span className="row__title">
         <Link className="row__link" to={`/item/${item.id}`}>
           {item.title}

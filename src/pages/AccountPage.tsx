@@ -258,7 +258,7 @@ export function AccountPage() {
                 <ul className="ranking__list">
                   {list.map((item) => (
                     <li key={item.id} className="row row--unseen">
-                      <Poster className="row__thumb" title={item.title} imageUrl={item.image_url} />
+                      <Poster className="row__thumb" size="small" title={item.title} imageUrl={item.image_url} />
                       <span className="row__title">
                         {item.title}
                         {item.subtitle && <small>{item.subtitle}</small>}

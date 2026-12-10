@@ -1,11 +1,12 @@
 // Match a list of titles (CSV: Title,Type,Year - Type = Film | Series | empty, Year optional) against Wikidata,
-// fetch posters from Wikipedia, report anything that needs a human check, and write the result:
+// fetch posters (Wikipedia; TVmaze for series), report anything that needs a human check, and write the result:
 //   - src/data/seed.json   (used by demo mode)
 //   - data/match-report.md (what did not match / looks wrong)
 //   - with --supabase: also insert into Supabase (needs SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY)
 // Usage: npm run import:list -- [data/titles.csv] [--supabase]
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { matchTitle, sleep } from './lib/wiki.mjs';
+import { seriesIds, tvmazePoster } from './lib/tvmaze.mjs';
 
 const args = process.argv.slice(2);
 const file = args.find((a) => !a.startsWith('--')) ?? 'data/titles.csv';
@@ -56,7 +57,12 @@ for (const [n, row] of rows.entries()) {
     result = { best: null, issues: [`lookup failed: ${e.message.slice(0, 120)}`] };
   }
   const { best, issues } = result;
-  const poster = best?.poster ?? null;
+  let poster = best?.poster ?? null;
+  if (best?.type === 'series') {
+    // Wikipedia mostly has title cards / logos for series: prefer the TVmaze poster
+    const ids = await seriesIds([best.qid]).catch(() => ({}));
+    poster = (await tvmazePoster(ids[best.qid]).catch(() => null)) ?? poster;
+  }
   if (best && seen.has(best.qid)) issues.push(`duplicate of another row ("${best.label}")`);
 
   console.log(best ? `${best.label} (${best.year}) ${best.qid}${issues.length ? '  ⚠' : ''}` : 'NOT FOUND');

@@ -81,7 +81,8 @@ export function App() {
 
       <footer className="footer">
         Data from <a href="https://www.wikidata.org" target="_blank" rel="noreferrer">Wikidata</a>, posters via{' '}
-        <a href="https://en.wikipedia.org" target="_blank" rel="noreferrer">Wikipedia</a>. Posters are the property of their
+        <a href="https://en.wikipedia.org" target="_blank" rel="noreferrer">Wikipedia</a>, series posters via{' '}
+        <a href="https://www.tvmaze.com" target="_blank" rel="noreferrer">TVmaze</a> (CC BY-SA). Posters are the property of their
         respective owners.
       </footer>
     </div>

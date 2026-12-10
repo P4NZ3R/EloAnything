@@ -23,7 +23,7 @@ function Summary({ duel }: { duel: DailyDuel }) {
     <li className={`daily-row daily-row--${duel.status}`}>
       {duel.items.map((item) => (
         <span key={item.id} className={`daily-row__item${pick === item.id ? ' daily-row__item--pick' : ''}`}>
-          <Poster className="row__thumb" title={item.title} imageUrl={item.image_url} />
+          <Poster className="row__thumb" size="small" title={item.title} imageUrl={item.image_url} />
           <span>{item.title}</span>
         </span>
       ))}

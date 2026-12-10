@@ -13,7 +13,7 @@ const entity = (qid: string, label: string, wikiPath: string | null, claims: Rec
       labels: { en: { value: label } },
       sitelinks: wikiPath ? { enwiki: { title: decodeURIComponent(wikiPath).replace(/_/g, ' '), url: `https://en.wikipedia.org/wiki/${wikiPath}` } } : {},
       claims: Object.fromEntries(Object.entries(claims).map(([p, times]) =>
-        [p, times.map((t) => ({ mainsnak: { datavalue: { value: { time: t } } } }))])),
+        [p, times.map((t) => ({ mainsnak: { datavalue: { value: t.startsWith('+') ? { time: t } : t } } }))])),
     },
   },
 });
@@ -26,8 +26,12 @@ const FIXTURES: [string, unknown][] = [
   ['ids=Q1001', entity('Q1001', 'Romeo + Juliet', 'Romeo_%2B_Juliet', { P577: ['+1996-11-01T00:00:00Z', '+1997-01-01T00:00:00Z'] })],
   ['titles=Romeo_%2B_Juliet', page('1996 film by Baz Luhrmann', 'https://upload.wikimedia.org/r.jpg')],
   // a TV series: year from P580
-  ['ids=Q1002', entity('Q1002', 'Some Show', 'Some_Show_(TV_series)', { P580: ['+2015-04-01T00:00:00Z'], P577: ['+2014-01-01T00:00:00Z'] })],
-  ['titles=Some_Show_(TV_series)', page('American television series', null)],
+  ['ids=Q1002', entity('Q1002', 'Some Show', 'Some_Show_(TV_series)', { P580: ['+2015-04-01T00:00:00Z'], P577: ['+2014-01-01T00:00:00Z'], P8600: ['4242'] })],
+  ['titles=Some_Show_(TV_series)', page('American television series', 'https://upload.wikimedia.org/logo.png')],
+  ['api.tvmaze.com/shows/4242', { id: 4242, image: { original: 'https://static.tvmaze.com/uploads/images/original_untouched/1/42.jpg' } }],
+  // a series TVmaze does not know: keeps the Wikipedia image
+  ['ids=Q1008', entity('Q1008', 'Other Show', 'Other_Show', { P8600: ['999'] })],
+  ['titles=Other_Show', page('British sitcom', 'https://upload.wikimedia.org/o.jpg')],
   // a novel
   ['ids=Q1003', entity('Q1003', 'A Book', 'A_Book')],
   ['titles=A_Book', page('1950 novel by someone', null)],
@@ -81,6 +85,16 @@ describe('item requests', () => {
 
   test('a TV series goes to series with its start year', async () => {
     expect(await request(db, ACCOUNT, 'Q1002')).toMatchObject({ status: 'added', subtitle: '2015', category: 'series' });
+  });
+
+  test('series posters come from TVmaze (Wikidata P8600), else Wikipedia', async () => {
+    await request(db, ACCOUNT, 'Q1002');
+    await request(db, ACCOUNT, 'Q1008');
+    const { rows } = await db.query(`select external_id, image_url from items where external_id in ('Q1002', 'Q1008') order by 1`);
+    expect(rows).toEqual([
+      { external_id: 'Q1002', image_url: 'https://static.tvmaze.com/uploads/images/original_untouched/1/42.jpg' },
+      { external_id: 'Q1008', image_url: 'https://upload.wikimedia.org/o.jpg' },
+    ]);
   });
 
   test('rejected: not film/series, no English article, franchise, unknown id; duplicates are reported', async () => {
