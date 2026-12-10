@@ -84,6 +84,7 @@ export interface DailySet {
 export type Board = 'global' | 'mine' | `group:${string}`;
 
 export interface GroupMember {
+  user_id: string;
   name: string;
   role: 'owner' | 'member';
   is_me: boolean;
@@ -116,6 +117,40 @@ export interface ItemPage extends ItemInfo {
   groups: (BoardStats & { group_id: string; name: string })[];
   /** global score at the start of each UTC day (from the daily snapshot) */
   history: { day: string; score: number; matches: number }[];
+}
+
+/** One item on a personal board (yours or a friend's). */
+export interface BoardItem extends ItemInfo {
+  score: number;
+  matches: number;
+  wins: number;
+  rank: number | null;
+  tier: Tier | null;
+}
+
+export interface BoardPosition {
+  score: number;
+  matches: number;
+  rank: number | null;
+  tier: Tier | null;
+}
+
+/** A fellow group member's page, for one category. */
+export interface FriendProfile {
+  user_id: string;
+  name: string;
+  /** groups you share */
+  groups: string[];
+  /** matches an item needs on a personal board before it gets a rank */
+  min_matches: number;
+  /** duels you both voted (latest pick each): how many with the same winner */
+  taste: { same: number; total: number };
+  /** their personal board, best first */
+  ranking: BoardItem[];
+  /** items you both voted on, biggest disagreement first */
+  common: (ItemInfo & { mine: BoardPosition; theirs: BoardPosition })[];
+  /** items they rank high that you have not voted on or marked "not seen" */
+  suggestions: BoardItem[];
 }
 
 export interface ItemRequestResult {
@@ -164,6 +199,8 @@ export interface Api {
   createGroup(name: string): Promise<void>;
   joinGroup(inviteCode: string): Promise<{ id: string; name: string }>;
   leaveGroup(groupId: string): Promise<void>;
+  /** A fellow group member's ranking, items in common and suggestions for one category. */
+  getFriendProfile(userId: string, categorySlug: string): Promise<FriendProfile>;
   /** Everything the item page shows; null if the item does not exist. */
   getItem(itemId: string): Promise<ItemPage | null>;
   /** Which of these Wikidata ids are already in the list. */

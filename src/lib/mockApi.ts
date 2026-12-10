@@ -254,6 +254,7 @@ export function createMockApi(): Api {
     async listGroups() {
       return [];
     },
+    getFriendProfile: demoOnly,
     async getItem(itemId) {
       await pause();
       const state = load();

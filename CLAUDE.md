@@ -126,6 +126,10 @@ Clients can read it, not write it. `RANK_MIN_MATCHES` in `src/lib/tiers.ts` mirr
   shared in `pools_for_vote`). Limits in settings: `group_max_members`, `groups_per_user`, `rank_min_matches_group`.
 - `group_item_rankings` (filter by `group_id` + `category_slug`), Ranking page tab per group (`?board=group:<id>`).
 - `vote_stats()` adds `group_picks`: fellow members' latest pick on the pair (uses `auth.uid()`).
+- **Friend profiles** (`/friend/:id`, linked from member names in a group): `friend_profile(friend, category)` (security
+  definer, fellow group members only, no privacy switch by design) returns their personal board (`user_board()`), items
+  you both voted on (biggest score gap first), suggestions (their rated items above 1000 you have not voted / marked not
+  seen, top 20) and taste match (duels you both voted since the reset, latest pick each: same winner / total).
 - "Not seen" on an item stores it in `user_unseen` (RLS: own rows only). There is no "skip this pair" option: the user must pick one or mark an item as not seen.
 
 ## Item requests (`/suggest`)

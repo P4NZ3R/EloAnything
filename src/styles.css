@@ -469,3 +469,29 @@ main { flex: 1; }
 @media (max-width: 560px) { .score-chart__axis { font-size: 20px; } }
 .link-button { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); cursor: pointer; }
 .link-button:hover { text-decoration: underline; }
+
+/* ---------- friend page ---------- */
+.friend .ranking__head { align-items: flex-start; }
+.friend .board-toggle { margin-bottom: 10px; }
+.friend .board-toggle small { opacity: 0.7; margin-left: 4px; }
+.friend .form-note { margin: 0 0 12px; }
+.taste { display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
+.taste strong { font-size: 1.6rem; color: var(--accent); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.taste small { color: var(--muted); font-size: 0.8rem; }
+.row--compare { grid-template-columns: 40px minmax(0, 1fr) 5.5em 5.5em 3.4em; }
+.row--compare-head { background: none; padding-top: 0; padding-bottom: 0; color: var(--muted); font-size: 0.8rem; }
+.row--compare-head span:nth-child(n + 3) { text-align: center; }
+.pos { display: flex; align-items: center; justify-content: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.pos__score { font-weight: 700; }
+.diff { font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 560px) {
+  /* title on its own line, scores under it */
+  .row--compare { grid-template-columns: 36px repeat(3, minmax(0, 1fr)); grid-template-areas: 'thumb title title title' 'thumb you them diff'; row-gap: 4px; }
+  .row--compare > :nth-child(1) { grid-area: thumb; }
+  .row--compare > :nth-child(2) { grid-area: title; }
+  .row--compare > :nth-child(3) { grid-area: you; }
+  .row--compare > :nth-child(4) { grid-area: them; }
+  .row--compare > :nth-child(5) { grid-area: diff; }
+  .row--compare-head { grid-template-areas: 'thumb you them diff'; grid-template-columns: 36px repeat(3, minmax(0, 1fr)); }
+  .row--compare-head > :nth-child(2) { display: none; }
+}

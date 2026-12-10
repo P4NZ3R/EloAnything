@@ -4,6 +4,7 @@ import { DEFAULT_CATEGORY, findCategory, rootOf, subcategoriesOf, topCategories 
 import { StreakBadge } from './components/StreakBadge';
 import { AccountPage } from './pages/AccountPage';
 import { DailyPage } from './pages/DailyPage';
+import { FriendPage } from './pages/FriendPage';
 import { ItemPage } from './pages/ItemPage';
 import { JoinPage } from './pages/JoinPage';
 import { SuggestPage } from './pages/SuggestPage';
@@ -75,6 +76,7 @@ export function App() {
           <Route path="/join/:code" element={<JoinPage />} />
           <Route path="/suggest" element={<SuggestPage />} />
           <Route path="/item/:id" element={<ItemPage />} />
+          <Route path="/friend/:id" element={<FriendPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>

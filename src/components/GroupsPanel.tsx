@@ -38,7 +38,11 @@ function GroupCard({ group, onLeft }: { group: Group; onLeft: () => void }) {
       <p className="group-card__members">
         {group.members.map((m, i) => (
           <span key={i} className={m.is_me ? 'me' : undefined}>
-            {m.name}
+            {m.is_me ? m.name : (
+              <Link to={`/friend/${m.user_id}`} title={`See ${m.name}’s ranking`}>
+                {m.name}
+              </Link>
+            )}
             {m.role === 'owner' && ' ★'}
           </span>
         ))}

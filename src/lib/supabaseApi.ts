@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import type { Api, DailySet, Group, ItemInfo, ItemPage, ItemRequestResult, Matchup, RankedItem, Streak, VoteResult } from './types';
+import type { Api, DailySet, FriendProfile, Group, ItemInfo, ItemPage, ItemRequestResult, Matchup, RankedItem, Streak, VoteResult } from './types';
 import { announceMerge } from './events';
 
 /** A failed email link lands with #error_description=... in the URL: keep it to show on the Account page. */
@@ -219,6 +219,13 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
       await ensureUser();
       const { error } = await db.rpc('leave_group', { p_group: groupId });
       if (error) throw new Error(error.message);
+    },
+
+    async getFriendProfile(userId, categorySlug) {
+      await ensureUser();
+      const { data, error } = await db.rpc('friend_profile', { p_friend: userId, p_category: categorySlug });
+      if (error) throw new Error(error.message);
+      return data as FriendProfile;
     },
 
     async getItem(itemId) {

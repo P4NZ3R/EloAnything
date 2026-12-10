@@ -125,7 +125,7 @@ describe('groups', () => {
 
     const mine = await asUser(db, B, async (tx) => (await tx.query<{ g: unknown[] }>('select my_groups() as g')).rows[0].g);
     expect(mine).toEqual([{ id: g.id, name: 'Movie night', invite_code: g.invite_code, role: 'member',
-      members: [{ name: 'Ann', role: 'owner', is_me: false }, { name: 'Bob', role: 'member', is_me: true }] }]);
+      members: [{ user_id: A, name: 'Ann', role: 'owner', is_me: false }, { user_id: B, name: 'Bob', role: 'member', is_me: true }] }]);
   });
 
   test("after a vote you see what fellow members picked on that pair", async () => {
