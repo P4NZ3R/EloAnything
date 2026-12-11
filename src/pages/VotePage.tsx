@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { useCoins } from '../components/CoinBadge';
 import { DuelStats } from '../components/DuelStats';
-import { SetupGrid } from '../components/SetupGrid';
+import { SetupGate, type GateState } from '../components/SetupGate';
 import { ItemCard, type Reveal } from '../components/ItemCard';
 import { api } from '../lib/api';
 import { findCategory, lowerName, type Category } from '../lib/categories';
+import { pairKey } from '../lib/matchmaking';
 import { posterSrc } from '../lib/posterUrl';
-import type { Item, Matchup, Setup, VoteResult } from '../lib/types';
+import type { Item, Matchup, VoteResult } from '../lib/types';
 
 const REVEAL_MS = 1100;
 
@@ -43,63 +44,53 @@ function SaveNudge() {
   );
 }
 
-/** /vote/:category — the "which have you seen?" grid first when needed, then the duels. */
+/** /vote/:category — the daily "which have you seen?" grid first when needed, then the duels. */
 export function VotePage() {
   const { category: slug } = useParams();
   const category = findCategory(slug);
-  const coins = useCoins();
-  /** undefined = loading; null = nothing to ask */
-  const [setup, setSetup] = useState<Setup | null | undefined>(undefined);
-  const [open, setOpen] = useState(false);
-
   const [params] = useSearchParams();
-  const navigate = useNavigate();
   const review = params.has('review'); // from the Account page: "Review what you've seen"
-
-  useEffect(() => {
-    setSetup(undefined);
-    setOpen(false);
-    if (!category) return;
-    let stale = false;
-    (review ? api.reviewSetup(category.slug) : api.getSetup(category.slug)).then(
-      (s) => !stale && setSetup(s),
-      () => !stale && setSetup(null),
-    );
-    return () => {
-      stale = true;
-    };
-  }, [category, review]);
-
   if (!category) return <Navigate to="/" replace />;
-  if (setup === undefined) return <section className="vote" aria-busy="true" />;
-  if (setup && (setup.mode !== 'new' || open)) {
-    return (
-      <SetupGrid
-        category={category}
-        setup={setup}
-        reward={coins?.setup_amount ?? null}
-        onDone={() => {
-          if (review) return navigate('/account');
-          setSetup(null);
-          setOpen(false);
-        }}
-      />
-    );
-  }
   return (
-    <>
-      <SaveNudge />
-      {setup?.mode === 'new' && (
-        <button type="button" className="nudge nudge--button" onClick={() => setOpen(true)}>
-          {setup.items.length} new {lowerName(category)}: which have you {category.seenWord}? →
-        </button>
+    <SetupGate key={`${category.slug}${review}`} category={category} review={review}>
+      {(gate) => (
+        <>
+          <SaveNudge />
+          <Duel key={gate.round} category={category} gate={gate} />
+        </>
       )}
-      <Duel key={category.slug} category={category} />
-    </>
+    </SetupGate>
   );
 }
 
-function Duel({ category }: { category: Category }) {
+const NO_PAIRS = 'No new pairs left';
+const pairOf = (m: Matchup) => pairKey(m.items[0].id, m.items[1].id);
+
+/** Every pair of the items you've seen is voted: ask for more items to mark. */
+function OutOfPairs({ category, gate }: { category: Category; gate: GateState }) {
+  const name = lowerName(category);
+  return (
+    <div className="panel out-of-pairs">
+      <p>
+        <strong>
+          You’ve voted every pair of the {name} you’ve {category.seenWord}.
+        </strong>
+      </p>
+      {gate.noMore ? (
+        <p className="form-note">Nothing left to mark: new {name} will show up here when they’re added.</p>
+      ) : (
+        <>
+          <p className="form-note">Mark more {name} you’ve {category.seenWord} to get new duels.</p>
+          <button type="button" className="button" onClick={gate.more}>
+            Show me 100 more
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
+function Duel({ category, gate }: { category: Category; gate: GateState }) {
   const [matchup, setMatchup] = useState<Matchup | null>(null);
   const [result, setResult] = useState<VoteResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -108,6 +99,8 @@ function Duel({ category }: { category: Category }) {
   /** the previous duel and its result, shown under the next one */
   const [last, setLast] = useState<{ result: VoteResult; winner: Item; loser: Item } | null>(null);
   const next = useRef<Promise<Matchup> | null>(null);
+  /** the pair on screen: a prefetched matchup is asked for before it is voted, so it may be the same pair */
+  const shown = useRef<string | null>(null);
 
   const fetchNext = useCallback(() => {
     if (!category) return;
@@ -122,7 +115,10 @@ function Duel({ category }: { category: Category }) {
       if (!category) return;
       try {
         let m = await (next.current ?? api.getMatchup(category.slug));
-        if (excludeId && m.items.some((i) => i.id === excludeId)) m = await api.getMatchup(category.slug);
+        if ((excludeId && m.items.some((i) => i.id === excludeId)) || pairOf(m) === shown.current) {
+          m = await api.getMatchup(category.slug);
+        }
+        shown.current = pairOf(m);
         setMatchup(m);
         setResult(null);
         setError(null);
@@ -203,7 +199,11 @@ function Duel({ category }: { category: Category }) {
     <section className="vote">
       <h1 className="vote__question">{category.question}</h1>
 
-      {error && <p className="notice notice--error">{error}</p>}
+      {error?.startsWith(NO_PAIRS) ? (
+        <OutOfPairs category={category} gate={gate} />
+      ) : (
+        error && <p className="notice notice--error">{error}</p>
+      )}
 
       {matchup ? (
         <div className="duel" key={matchup.matchup_id}>

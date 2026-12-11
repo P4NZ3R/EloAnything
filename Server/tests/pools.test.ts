@@ -189,11 +189,12 @@ describe('pools', () => {
 });
 
 describe('reset_scores()', () => {
-  test('restarts one category from 1000, keeps votes, later votes and recompute count from the reset', async () => {
+  test('hard reset: deletes one category\'s votes and scores, later votes and recompute start from zero', async () => {
     const db = await createDb();
     await seedData(db);
     await castVotes(db, 80);
-    const votesBefore = (await db.query<{ n: number }>('select count(*)::int as n from votes')).rows[0].n;
+    const seriesVotes = `select count(*)::int as n from votes v join categories c on c.id = v.category_id where c.slug = 'series'`;
+    const seriesVotesBefore = (await db.query<{ n: number }>(seriesVotes)).rows[0].n;
     const seriesBefore = sorted(await poolScores(db, 'series', 'global'));
 
     await db.query(`select reset_scores('films')`);
@@ -201,7 +202,8 @@ describe('reset_scores()', () => {
     expect((await poolScores(db, 'films', 'global')).size).toBe(0);
     expect((await poolScores(db, 'films', 'user', U1)).size).toBe(0);
     expect(sorted(await poolScores(db, 'series', 'global'))).toEqual(seriesBefore);
-    expect((await db.query<{ n: number }>('select count(*)::int as n from votes')).rows[0].n).toBe(votesBefore);
+    expect((await db.query<{ n: number }>(seriesVotes)).rows[0].n).toBe(seriesVotesBefore);
+    expect((await db.query(`select 1 from votes v join categories c on c.id = v.category_id where c.slug = 'films'`)).rows).toEqual([]);
 
     await castVotes(db, 30, [U1, U2], ['films']);
     const live = sorted(await poolScores(db, 'films', 'global'));

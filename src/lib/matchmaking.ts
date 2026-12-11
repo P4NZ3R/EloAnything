@@ -1,4 +1,6 @@
 // Keep in sync with public.get_matchup() in Server/supabase/migrations (latest version).
+// Candidates: items not marked "not seen" and (with vote_seen_only = 1, the default) seen = ticked in a grid or voted;
+// the caller filters them (see mockApi.getMatchup). With vote_seen_only = 0 seen ones come first.
 
 import { RANK_MIN_MATCHES } from './tiers';
 
@@ -12,7 +14,7 @@ export interface Candidate {
   id: string;
   score: number;
   matches: number;
-  /** the user ticked it as seen in the setup grid */
+  /** ticked as seen in a grid, or voted */
   seen?: boolean;
 }
 

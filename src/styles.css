@@ -551,3 +551,5 @@ main { flex: 1; }
 .nudge--button { border: 0; color: var(--accent); font: inherit; font-size: 0.9rem; cursor: pointer; justify-content: center; }
 .account__cat { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
 .account__cat a { color: var(--accent); font-size: 0.9rem; }
+
+.out-of-pairs { max-width: 480px; margin: 24px auto; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; }

@@ -46,15 +46,18 @@ new items start at 1000). Games: `npm run import:games` (see Commands).
 
 ## Votes, pools and scores
 
-- `votes` is the **source of truth** (who voted, pair, winner, order). Never delete votes.
+- `votes` is the **source of truth** (who voted, pair, winner, order). Never delete votes, except through the hard
+  reset below.
 - A **pool** is one leaderboard of a category: `global` (all votes), `user` (one person's votes) or `group` (its
   members' votes, including votes cast before joining). One vote updates every pool `pools_for_vote()` returns; the
   replay uses `pool_counts_vote()`: keep them in agreement.
 - `pool_scores` is a **cache** of each pool's ELO, updated by `vote()`. A missing row = 1000 / 0 matches.
 - `recompute_scores([slug])` rebuilds every pool from the vote log with the current formula. A migration that
   changes the ELO formula must end with `select public.recompute_scores();` (that is how changes become retroactive).
-- `reset_scores(slug)`: the user's **manual** reset, run by hand in the Supabase SQL editor only. It adds a
-  `score_resets` marker (votes are kept; earlier votes stop counting) and empties the category's pools.
+- `reset_scores(slug)`: the user's **manual hard reset**, run by hand in the Supabase SQL editor only. It **deletes
+  the category's votes**, matchups, pool scores, rank snapshots and score history and adds a `score_resets` row.
+  Voted items become `user_seen`; each voter's deleted votes go to `vote_offsets` so the "every 10 votes" coins go
+  on from the same count (`votes_ever()`). Coins, streaks and daily completions are kept; pairs can be voted again.
   Never schedule it. recompute/reset/elo_apply are not callable by clients.
 - Matchmaking and `item_rankings` use the global pool. `my_item_rankings` (same columns) is the signed-in user's
   own pool (Ranking page: Everyone / Mine, `?board=mine`); it hides "not seen" items that have no personal matches.
@@ -75,23 +78,29 @@ new items start at 1000). Games: `npm run import:games` (see Commands).
 
 ## Matchmaking (`get_matchup()` in SQL, `src/lib/matchmaking.ts` in TS: keep in sync)
 
-- Items the user ticked as seen in the setup grid (`user_seen`) come first, for A and for B.
+- Only items the user has seen (ticked in the grid or voted) are picked (`vote_seen_only`, see the grid section).
 - Item A: unranked items first (fewer than `rank_min_matches_global`), then fewest `matches`, with a small random jitter.
 - Item B: within **100 ELO** of A when possible (same ordering), else one of the 3 closest.
-- A user is **never offered a pair they already voted** (since the category's last reset; `vote()` also refuses it).
+- A user is **never offered a pair they already voted** (`vote()` also refuses it; a hard reset deletes the votes).
   If A has no new opponent, the next A is tried.
 - Items in the user's `user_unseen` list are never picked.
 
-## First-time setup grid (`get_setup` / `finish_setup`, `src/components/SetupGrid.tsx`)
+## Daily "which have you seen?" grid (`get_setup` / `finish_setup`, `SetupGate` + `SetupGrid`)
 
-- Before a user's first vote in a category the Vote page shows its `setup_items` (100) items with the most global
-  matches: ticked = `user_seen`, the rest = `user_unseen` (restorable on the Account page). `category_setups` records
-  it; the first finished grid of a category pays `coins_setup` (50); "Skip" pays nothing.
-- Later the same grid offers items added since `category_setups.done_at` (a "N new ...: which have you seen?" link).
+- **Votes use only items the user has seen**: ticked in a grid (`user_seen`) or voted (any time), never "not seen"
+  (`user_unseen`). Setting `vote_seen_only` = 0 brings back the old rule (every item not marked "not seen", seen first);
+  the tests turn it off by default (`Server/tests/db.ts`), `setup.test.ts` turns it on.
+- On the first visit of each UTC day to a category's Vote or Daily page, if there are unanswered items (not seen, not
+  "not seen", not voted), the grid shows up to `setup_items` (100) of them: today's daily duel items first, then the
+  most global matches. Ticked = seen, the rest = not seen. An item is never offered twice; items added later show up
+  the next day. `category_setups.done_at` = last grid (or "Later") of that category.
+- Coins: `coins_setup` (50) for the first grid finished each UTC day, any category (`coin_log` ref = the day).
+  "Later" answers nothing, pays nothing; the grid comes back the next day.
+- Out of pairs ("No new pairs left" from `get_matchup`): the Vote page offers "Show me 100 more" (`get_setup(slug, true)`,
+  any time, same coin rule).
 - "Review what you've seen" (Account page, `/vote/<slug>?review`): `review_setup()` reopens the grid with the current
   answers pre-ticked (seen, or voted and not "not seen"); `finish_setup(..., p_review => true)` applies changes both ways,
   no coins, `done_at` unchanged.
-- Users who voted in a category before the grid existed skip it. Mock mode: first grid only.
 - Guests with 20+ votes see a "add your email" nudge on the Vote page (`coin_state().guest` / `votes`).
 
 ## Tiers (`elo_tier()` / `item_rankings` view in SQL, `src/lib/tiers.ts` in TS: keep in sync)

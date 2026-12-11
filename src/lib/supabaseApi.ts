@@ -82,9 +82,9 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
       );
     },
 
-    async getSetup(categorySlug) {
+    async getSetup(categorySlug, more = false) {
       await ensureUser();
-      const { data, error } = await db.rpc('get_setup', { p_category_slug: categorySlug });
+      const { data, error } = await db.rpc('get_setup', { p_category_slug: categorySlug, p_more: more });
       if (error) throw new Error(error.message);
       return (data ?? null) as Setup | null;
     },

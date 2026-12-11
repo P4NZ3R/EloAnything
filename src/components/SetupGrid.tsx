@@ -9,19 +9,18 @@ const FEW = 10;
 interface Props {
   category: Category;
   setup: Setup;
-  /** coins paid for a first grid (shown in the intro) */
+  /** coins this grid pays (the first of the day), null = none */
   reward: number | null;
   onDone: () => void;
 }
 
-/** "Which have you seen?": tick the items you know; the others are hidden from your votes (restorable). */
+/** "Which have you seen?": tick the items you know; only those come up in votes (the answers can be changed). */
 export function SetupGrid({ category, setup, reward, onDone }: Props) {
   const [picked, setPicked] = useState<Set<string>>(() => new Set(setup.items.filter((i) => i.seen).map((i) => i.id)));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const word = category.seenWord;
   const name = lowerName(category);
-  const first = setup.mode === 'first';
   const review = setup.mode === 'review';
 
   const toggle = (id: string) =>
@@ -46,12 +45,12 @@ export function SetupGrid({ category, setup, reward, onDone }: Props) {
 
   return (
     <section className="setup">
-      <h1>{setup.mode === 'new' ? `New ${name}: which have you ${word}?` : `Which ${name} have you ${word}?`}</h1>
+      <h1>{`Which ${name} have you ${word}?`}</h1>
       <p className="form-note">
         {review
           ? `Ticked = you’ve ${word} it. Untick what you haven’t, tick what you have: unticked ones won’t come up in your votes.`
-          : `Tap the ones you’ve ${word}. You’ll vote on those first, and the others won’t come up (you can bring them back on the Account page).`}
-        {first && reward ? ` Finish it for +${reward} coins.` : ''}
+          : `Tap the ones you’ve ${word}: only those come up in your votes. You can change your answers on the Account page.`}
+        {!review && reward ? ` First grid of the day: +${reward} coins.` : ''}
       </p>
 
       <div className="setup__tools">
@@ -89,18 +88,18 @@ export function SetupGrid({ category, setup, reward, onDone }: Props) {
       </ul>
 
       <div className="setup__bar">
-        {first && picked.size < FEW && (
+        {!review && picked.size < FEW && (
           <small className="form-note">
-            With fewer than {FEW} there won’t be many duels: new ones show up as items get added.
+            With fewer than {FEW} you’ll run out of duels quickly (you can ask for more any time).
           </small>
         )}
         {error && <small className="form-note form-note--error">{error}</small>}
         <div className="setup__actions">
           <button type="button" className="ghost" disabled={busy} onClick={() => void finish(true)}>
-            {review ? 'Cancel' : 'Skip'}
+            {review ? 'Cancel' : 'Later'}
           </button>
           <button type="button" className="button" disabled={busy} onClick={() => void finish()}>
-            {first ? `Start voting (${picked.size})` : review ? `Save (${picked.size})` : `Done (${picked.size})`}
+            {review ? `Save (${picked.size})` : `Done (${picked.size})`}
           </button>
         </div>
       </div>

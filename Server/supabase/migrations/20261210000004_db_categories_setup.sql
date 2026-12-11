@@ -1,4 +1,4 @@
--- Categories from the database, first-time setup per category, "seen" items first.
+-- Categories from the database, the daily "which have you seen?" grid, votes on seen items only.
 --
 -- Categories: the site reads public.categories at start-up, so a category is added or renamed with SQL only (no
 -- deploy). New columns: question ("Which film is better?"), seen_word ('seen' / 'played': "Not played" for games),
@@ -6,14 +6,15 @@
 --   Add one:  insert into categories (slug, name, question, parent_id, sort_order, seen_word, hidden) values (...);
 --   Show it:  update categories set hidden = false where slug = '...';
 --
--- First-time setup (FTUE): before a user's first vote in a category, get_setup() offers its setup_items (100)
--- best-known items (most global matches); finish_setup() marks the ticked ones as seen (user_seen) and the others
--- as not seen (user_unseen), records category_setups and pays coins_setup (50) once per category.
--- Later, get_setup() offers items added since the user's last setup ("new since your last visit").
+-- Daily grid: the first visit of each UTC day in a category, get_setup() offers up to setup_items (100) items the user
+-- has not answered yet (not seen, not "not seen", not voted): today's daily duel items first, then the best-known
+-- (most global matches). finish_setup() marks ticked = seen (user_seen), the rest = not seen (user_unseen) and pays
+-- coins_setup (50) for the first grid finished each UTC day (any category). "Later" (nothing answered) pays nothing
+-- and the grid comes back the next day. get_setup(slug, true) = "Show me 100 more" (any time, same coins rule).
 -- review_setup() reopens the grid any time (Account page) with the current answers pre-ticked.
--- Users who already voted in a category before this migration skip the grid.
--- Matchmaking: items the user marked as seen are picked first (A, and B within range). Mirror: src/lib/matchmaking.ts.
--- Load: one small request when the vote page opens, one per finished grid; tables of one row per user x item ticked.
+-- Matchmaking: with vote_seen_only = 1 (default) only items the user marked seen or voted are picked; 0 = every item
+-- not marked "not seen", seen ones first. Mirror: src/lib/matchmaking.ts.
+-- Load: one small request when the vote / daily page opens, one per finished grid; one row per user x item answered.
 
 alter table public.categories
   add column question  text not null default 'Which one is better?',
@@ -29,8 +30,9 @@ drop policy "categories are readable" on public.categories;
 create policy "categories: visible" on public.categories for select using (not hidden);
 
 insert into public.settings (key, value, note) values
-  ('setup_items', 100, 'Items offered in the first-time "which have you seen?" grid of a category'),
-  ('coins_setup',  50, 'Coins for finishing the first-time grid of a category (once per category)');
+  ('setup_items',    100, 'Items in the daily "which have you seen?" grid of a category'),
+  ('coins_setup',     50, 'Coins for the first "which have you seen?" grid finished each UTC day (any category)'),
+  ('vote_seen_only',   1, '1 = votes only use items the user marked as seen (or voted); 0 = every item not marked "not seen"');
 
 create table public.user_seen (
   user_id    uuid not null references auth.users (id) on delete cascade,
@@ -67,6 +69,8 @@ returns json language sql stable set search_path = public as $$
     'votes_to_bonus', setting('coins_votes_step') - n.votes % greatest(setting('coins_votes_step'), 1),
     'votes', n.votes,
     'guest', coalesce((select is_anonymous from auth.users where id = p_user), true),
+    'setup_claimed', exists (select 1 from coin_log where user_id = p_user and reason = 'setup'
+                                                    and ref = utc_today()::text),
     'daily_amount', setting('coins_daily'),
     'votes_amount', setting('coins_per_votes'),
     'votes_step', setting('coins_votes_step'),
@@ -74,14 +78,15 @@ returns json language sql stable set search_path = public as $$
     from n
 $$;
 
--- What the setup grid shows now: {mode: 'first' | 'new', items: [...]} or null (nothing to ask).
-create or replace function public.get_setup(p_category_slug text)
+-- The daily grid: {mode: 'daily', items: [...]} or null (done today, or nothing left to answer).
+-- p_more = "Show me 100 more": ignores "done today".
+create or replace function public.get_setup(p_category_slug text, p_more boolean default false)
 returns json language plpgsql security definer set search_path = public as $$
 declare
   v_uid   uuid := auth.uid();
   v_cat   uuid;
   v_pool  uuid;
-  v_since timestamptz;
+  v_day   date := utc_today();
   v_items json;
 begin
   if v_uid is null then
@@ -91,32 +96,35 @@ begin
   if v_cat is null then
     raise exception 'Unknown category %', p_category_slug;
   end if;
-  select id into v_pool from pools where category_id = v_cat and kind = 'global';
-  select done_at into v_since from category_setups where user_id = v_uid and category_id = v_cat;
-
-  if v_since is null and exists (select 1 from votes where user_id = v_uid and category_id = v_cat) then
-    -- voted before the setup grid existed: no grid, new items count from now
-    insert into category_setups (user_id, category_id) values (v_uid, v_cat) on conflict do nothing;
+  if not p_more and exists (select 1 from category_setups where user_id = v_uid and category_id = v_cat
+                                                         and (done_at at time zone 'utc')::date = v_day) then
     return null;
   end if;
+  select id into v_pool from pools where category_id = v_cat and kind = 'global';
+  perform ensure_daily_duels(v_cat, v_day);
 
+  with voted as (
+    select x.id from votes v, unnest(array[v.winner_id, v.loser_id]) as x(id)
+     where v.user_id = v_uid and v.category_id = v_cat
+  ), daily as (
+    select x.id from daily_duels d, unnest(array[d.item_a, d.item_b]) as x(id)
+     where d.day = v_day and d.category_id = v_cat
+  )
   select json_agg(json_build_object('id', x.id, 'title', x.title, 'subtitle', x.subtitle, 'image_url', x.image_url)
-                  order by x.matches desc, x.score desc, x.title)
+                  order by x.today desc, x.matches desc, x.score desc, x.title)
     into v_items
-    from (select i.* from pool_items(v_pool) i
+    from (select i.*, i.id in (select id from daily) as today
+            from pool_items(v_pool) i
            where not exists (select 1 from user_unseen u where u.user_id = v_uid and u.item_id = i.id)
              and not exists (select 1 from user_seen s where s.user_id = v_uid and s.item_id = i.id)
-             and (v_since is null
-                  or (exists (select 1 from items n where n.id = i.id and n.created_at > v_since)
-                      and not exists (select 1 from votes v where v.user_id = v_uid and v.category_id = v_cat
-                                                              and i.id in (v.winner_id, v.loser_id))))
-           order by i.matches desc, i.score desc, i.title
+             and i.id not in (select id from voted)
+           order by today desc, i.matches desc, i.score desc, i.title
            limit setting('setup_items')) x;
 
   if v_items is null then
     return null;
   end if;
-  return json_build_object('mode', case when v_since is null then 'first' else 'new' end, 'items', v_items);
+  return json_build_object('mode', 'daily', 'items', v_items);
 end $$;
 
 -- "Review what you've seen": the best-known items plus every item the user already answered, each with `seen`
@@ -161,14 +169,13 @@ end $$;
 
 -- The user's answer: p_seen = ticked items, p_shown = every item the grid showed (the rest become not seen).
 -- p_review (review_setup's grid): unticking also removes "seen", and a voted item can become not seen;
--- it does not count as a setup (no coins, the "new items" date is kept).
+-- it does not count as today's grid (no coins).
 create or replace function public.finish_setup(p_category_slug text, p_shown uuid[], p_seen uuid[],
                                                p_review boolean default false)
 returns json language plpgsql security definer set search_path = public as $$
 declare
   v_uid   uuid := auth.uid();
   v_cat   uuid;
-  v_first boolean;
 begin
   if v_uid is null then
     raise exception 'Not signed in';
@@ -200,18 +207,17 @@ begin
     return coin_state(v_uid);
   end if;
 
-  v_first := not exists (select 1 from category_setups where user_id = v_uid and category_id = v_cat);
   insert into category_setups (user_id, category_id) values (v_uid, v_cat)
   on conflict (user_id, category_id) do update set done_at = now();
-  if v_first and coalesce(array_length(p_shown, 1), 0) > 0 then -- skipping the grid pays nothing
+  if coalesce(array_length(p_shown, 1), 0) > 0 then -- "Later" pays nothing; once a UTC day, any category
     insert into coin_log (user_id, amount, reason, ref)
-    values (v_uid, setting('coins_setup'), 'setup', p_category_slug)
+    values (v_uid, setting('coins_setup'), 'setup', utc_today()::text)
     on conflict do nothing;
   end if;
   return coin_state(v_uid);
 end $$;
 
--- Matchmaking: + "seen" flag on candidates, seen items first.
+-- Matchmaking: only items the user has seen (ticked or voted), unless vote_seen_only = 0 (then seen ones first).
 alter type public.matchup_item add attribute seen boolean;
 
 create or replace function public.get_matchup(p_category_slug text)
@@ -226,6 +232,7 @@ declare
   v_pool uuid;
   v_min  integer := setting('rank_min_matches_global');
   v_done uuid[];
+  v_known uuid[];
   v_items public.matchup_item[];
   a      record;
   b      record;
@@ -244,12 +251,22 @@ begin
 
   delete from matchups where voted_at is null and created_at < now() - interval '1 day';
 
+  -- seen = ticked in a grid, or voted (any time)
+  select coalesce(array_agg(distinct x.id), '{}') into v_known
+    from (select item_id as id from user_seen where user_id = v_uid
+          union all
+          select unnest(array[v.winner_id, v.loser_id]) from votes v where v.user_id = v_uid and v.category_id = v_cat) x;
+
   select coalesce(array_agg(row(i.id, i.title, i.subtitle, i.image_url, i.score, i.matches,
-                                exists (select 1 from user_seen s where s.user_id = v_uid and s.item_id = i.id)
-                               )::public.matchup_item), '{}')
+                                i.id = any(v_known))::public.matchup_item), '{}')
     into v_items
     from pool_items(v_pool) i
-   where not exists (select 1 from user_unseen u where u.user_id = v_uid and u.item_id = i.id);
+   where not exists (select 1 from user_unseen u where u.user_id = v_uid and u.item_id = i.id)
+     and (setting('vote_seen_only') = 0 or i.id = any(v_known));
+
+  if cardinality(v_items) < 2 then
+    raise exception 'No new pairs left: you have compared every item you have seen';
+  end if;
 
   for a in select i.* from unnest(v_items) i
             order by (not i.seen), (i.matches >= v_min), i.matches + random() * 3 loop
@@ -338,7 +355,7 @@ begin
   select v_uid, category_id, done_at from category_setups where user_id = v_guest
   on conflict do nothing;
   delete from category_setups where user_id = v_guest;
-  -- setup coins: one per category, whoever did it first
+  -- grid coins: one per UTC day, whoever earned it first
   insert into coin_log (user_id, amount, reason, ref, created_at)
   select v_uid, amount, reason, ref, created_at from coin_log where user_id = v_guest and reason = 'setup'
   on conflict do nothing;
@@ -351,9 +368,9 @@ begin
 end $$;
 
 
-revoke all on function public.get_setup(text)                    from public, anon;
+revoke all on function public.get_setup(text, boolean)           from public, anon;
 revoke all on function public.finish_setup(text, uuid[], uuid[], boolean) from public, anon;
 revoke all on function public.review_setup(text)                 from public, anon;
-grant execute on function public.get_setup(text)                 to authenticated;
+grant execute on function public.get_setup(text, boolean)        to authenticated;
 grant execute on function public.finish_setup(text, uuid[], uuid[], boolean) to authenticated;
 grant execute on function public.review_setup(text)              to authenticated;

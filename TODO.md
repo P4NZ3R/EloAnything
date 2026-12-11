@@ -10,8 +10,9 @@
    containers only. Game covers from Wikipedia (lead image, infobox fallback). Starting list: top ~200 games from
    Steam + Wikipedia. `/suggest` accepts video games and board games.
 
-4. **First-time setup (FTUE)** – before the first vote in a category, a grid of its 100 best-known items: ticked =
-   seen (matched first), the rest = not seen (restorable). +50 coins once per category. Later: "N new items" grid.
+4. **Daily "which have you seen?" grid** – first visit of each UTC day per category: up to 100 unanswered items
+   (today's daily duel items first); ticked = seen, rest = not seen; votes use only seen items. +50 coins for the
+   first grid of the day. "Later", "Show me 100 more" when out of pairs, "Review what you've seen" on Account.
    First-visit category picker (changeable on Account). "Add your email" nudge for guests after 20 votes.
    Categories load from the database (add / hide with SQL, no deploy). Games say "Not played".
 

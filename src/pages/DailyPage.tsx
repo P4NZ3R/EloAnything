@@ -3,6 +3,7 @@ import { Link, Navigate, useParams } from 'react-router-dom';
 import { DuelStats } from '../components/DuelStats';
 import { ItemCard, type Reveal } from '../components/ItemCard';
 import { Poster } from '../components/Poster';
+import { SetupGate } from '../components/SetupGate';
 import { api } from '../lib/api';
 import { findCategory } from '../lib/categories';
 import { msUntilNextDay } from '../lib/daily';
@@ -40,7 +41,19 @@ function Summary({ duel }: { duel: DailyDuel }) {
   );
 }
 
+/** /daily/:category — the daily "which have you seen?" grid first when needed, then today's duels. */
 export function DailyPage() {
+  const { category: slug } = useParams();
+  const category = findCategory(slug);
+  if (!category) return <Navigate to="/" replace />;
+  return (
+    <SetupGate key={category.slug} category={category}>
+      {(gate) => <DailyDuels key={gate.round} />}
+    </SetupGate>
+  );
+}
+
+function DailyDuels() {
   const { category: slug } = useParams();
   const category = findCategory(slug);
 

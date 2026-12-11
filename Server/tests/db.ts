@@ -44,6 +44,9 @@ export async function createDb(opts: { until?: string } = {}): Promise<Db> {
   const db = await PGlite.create({ extensions: { pgcrypto } });
   await db.exec(SUPABASE_STUBS);
   await applyMigrations(db, opts);
+  // most tests vote with fresh users who never filled the "which have you seen?" grid: let them vote on everything
+  // (setup.test.ts turns the real rule back on)
+  if (!opts.until) await db.exec(`update settings set value = 0 where key = 'vote_seen_only'`);
   return db;
 }
 

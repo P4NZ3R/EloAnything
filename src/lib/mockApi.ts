@@ -35,10 +35,10 @@ interface MockState {
   completed?: string[];
   /** items ticked in a setup grid */
   seen?: string[];
-  /** categories whose setup grid is done */
-  setups?: string[];
-  /** categories whose grid paid its coins (skipping pays nothing) */
-  setupsPaid?: string[];
+  /** category -> UTC day its "which have you seen?" grid was last done (or put off) */
+  setupDay?: Record<string, string>;
+  /** UTC days whose first finished grid paid its coins */
+  setupPaidDays?: string[];
   displayName?: string;
   /** item id -> global score at the start of each day (mirror of item_score_history) */
   history?: Record<string, { day: string; score: number; matches: number }[]>;
@@ -152,11 +152,16 @@ function dailyState(state: MockState, category: string): DailySet {
 }
 
 /** Same as coin_state() in SQL: everything is derived from the votes and completed days. */
+/** Items you have voted on (= seen). */
+function votedItems(state: MockState): Set<string> {
+  return new Set(Object.keys(state.votes ?? {}).flatMap((k) => k.split('|')));
+}
+
 function coinState(state: MockState): Coins {
   const votes = Object.keys(state.votes ?? {}).length;
   const days = state.completed ?? [];
   return {
-    balance: coinsEarned(votes, days.length, (state.setupsPaid ?? []).length),
+    balance: coinsEarned(votes, days.length, (state.setupPaidDays ?? []).length),
     daily_claimed: days.includes(utcToday()),
     votes_to_bonus: COINS_VOTES_STEP - (votes % COINS_VOTES_STEP),
     daily_amount: COINS_DAILY,
@@ -165,6 +170,7 @@ function coinState(state: MockState): Coins {
     setup_amount: COINS_SETUP,
     votes,
     guest: true,
+    setup_claimed: (state.setupPaidDays ?? []).includes(utcToday()),
   };
 }
 
@@ -175,10 +181,11 @@ export function createMockApi(): Api {
     async getMatchup(categorySlug) {
       await pause();
       const state = load();
-      const seen = new Set(state.seen ?? []);
+      // only items you've seen: ticked in a grid, or voted (vote_seen_only = 1)
+      const known = new Set([...(state.seen ?? []), ...votedItems(state)]);
       const eligible = (state.items[categorySlug] ?? [])
-        .filter((i) => !state.unseen.includes(i.id))
-        .map((i) => ({ ...i, seen: seen.has(i.id) }));
+        .filter((i) => !state.unseen.includes(i.id) && known.has(i.id))
+        .map((i) => ({ ...i, seen: true }));
       const pair = pickPair(eligible, Math.random, { voted: new Set(Object.keys(state.votes!)) });
       if (!pair) throw new Error('No new pairs left: you have compared every item you have seen');
       const id = crypto.randomUUID();
@@ -255,24 +262,30 @@ export function createMockApi(): Api {
       return CATEGORIES;
     },
 
-    async getSetup(categorySlug) {
+    async getSetup(categorySlug, more = false) {
       const state = load();
-      const items = state.items[categorySlug] ?? [];
-      const votedIds = new Set(Object.keys(state.votes ?? {}).flatMap((k) => k.split('|')));
-      // demo items have no "added on" date: only the first grid, skipped if you already voted here
-      if ((state.setups ?? []).includes(categorySlug) || items.some((i) => votedIds.has(i.id))) return null;
-      const offered = items
-        .filter((i) => !state.unseen.includes(i.id))
-        .sort((a, b) => b.matches - a.matches || b.score - a.score || a.title.localeCompare(b.title))
+      if (!more && state.setupDay?.[categorySlug] === utcToday()) return null;
+      const today = new Set(dailyState(state, categorySlug).duels.flatMap((d) => d.items.map((i) => i.id)));
+      save(state);
+      const answered = new Set([...(state.seen ?? []), ...state.unseen, ...votedItems(state)]);
+      const offered = (state.items[categorySlug] ?? [])
+        .filter((i) => !answered.has(i.id))
+        .sort(
+          (a, b) =>
+            Number(today.has(b.id)) - Number(today.has(a.id)) ||
+            b.matches - a.matches ||
+            b.score - a.score ||
+            a.title.localeCompare(b.title),
+        )
         .slice(0, 100)
         .map(toItem);
-      return offered.length ? { mode: 'first', items: offered } : null;
+      return offered.length ? { mode: 'daily', items: offered } : null;
     },
 
     async reviewSetup(categorySlug) {
       const state = load();
       const seen = new Set(state.seen ?? []);
-      const votedIds = new Set(Object.keys(state.votes ?? {}).flatMap((k) => k.split('|')));
+      const votedIds = votedItems(state);
       const items = (state.items[categorySlug] ?? [])
         .slice()
         .sort((a, b) => b.matches - a.matches || b.score - a.score || a.title.localeCompare(b.title))
@@ -292,11 +305,12 @@ export function createMockApi(): Api {
         announceCoins(coins);
         return coins;
       }
+      const voted = votedItems(state);
       state.seen = [...new Set([...(state.seen ?? []), ...seen])];
-      for (const id of shown) if (!seen.includes(id) && !state.unseen.includes(id)) state.unseen.push(id);
-      const first = !(state.setups ?? []).includes(categorySlug);
-      if (first) state.setups = [...(state.setups ?? []), categorySlug];
-      if (first && shown.length > 0) state.setupsPaid = [...(state.setupsPaid ?? []), categorySlug];
+      for (const id of shown) if (!seen.includes(id) && !voted.has(id) && !state.unseen.includes(id)) state.unseen.push(id);
+      state.setupDay = { ...state.setupDay, [categorySlug]: utcToday() };
+      // "Later" pays nothing; once a UTC day, any category
+      if (shown.length > 0) state.setupPaidDays = [...new Set([...(state.setupPaidDays ?? []), utcToday()])];
       save(state);
       const coins = coinState(state);
       announceCoins(coins);

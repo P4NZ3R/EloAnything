@@ -73,11 +73,13 @@ export interface Coins {
   /** all votes ever (for the "save your account" nudge) */
   votes: number;
   guest: boolean;
+  /** today's grid coins already paid */
+  setup_claimed: boolean;
 }
 
-/** The "which have you seen?" grid: first visit of a category, items added since the last one, or a review. */
+/** The "which have you seen?" grid: the daily one (up to 100 unanswered items) or a review of the answers. */
 export interface Setup {
-  mode: 'first' | 'new' | 'review';
+  mode: 'daily' | 'review';
   /** seen: pre-ticked (review only) */
   items: (ItemInfo & { seen?: boolean })[];
 }
@@ -197,8 +199,8 @@ export interface Api {
   readonly mode: 'supabase' | 'mock';
   /** Visible categories (public.categories), read once at start-up. */
   listCategories(): Promise<Category[]>;
-  /** What the setup grid should ask now in this category; null = nothing. */
-  getSetup(categorySlug: string): Promise<Setup | null>;
+  /** Today's grid in this category; null = done today or nothing left. more = "Show me 100 more" (any time). */
+  getSetup(categorySlug: string, more?: boolean): Promise<Setup | null>;
   /** Answer of the grid: seen = ticked items, shown = all items it showed (the rest become not seen). */
   finishSetup(categorySlug: string, shown: string[], seen: string[], review?: boolean): Promise<Coins>;
   /** "Review what you've seen": the grid with the current answers pre-ticked. */
