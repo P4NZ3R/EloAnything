@@ -1,17 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { eloDelta, expectedScore, INITIAL_SCORE, itemK, matchK } from './elo';
+import { ELO_K, eloDelta, expectedScore, INITIAL_SCORE } from './elo';
 
 describe('elo', () => {
-  it('uses dynamic per-item K', () => {
-    expect(itemK(0)).toBe(48);
-    expect(itemK(10)).toBe(32);
-    expect(itemK(30)).toBe(16);
-    expect(matchK(0, 100)).toBe(32);
+  it('uses one constant K and scale 200 (the gap counts twice as much as with 400)', () => {
+    expect(ELO_K).toBe(24);
+    const win = (w: number, l: number) => eloDelta({ score: w, matches: 0 }, { score: l, matches: 99 }).delta;
+    expect(win(1000, 1000)).toBe(12);
+    expect(win(1100, 1000)).toBe(6);
+    expect(win(1000, 1100)).toBe(18);
+    expect(win(1200, 1000)).toBe(2);
+    expect(win(1000, 1200)).toBe(22);
+    expect(win(1600, 1000)).toBe(1);
   });
 
   it('gives half of K between equal items', () => {
     expect(expectedScore(1000, 1000)).toBe(0.5);
-    expect(eloDelta({ score: 1000, matches: 0 }, { score: 1000, matches: 0 }).delta).toBe(24);
+    expect(eloDelta({ score: 1000, matches: 0 }, { score: 1000, matches: 0 }).delta).toBe(12);
   });
 
   it('rewards upsets more than expected wins', () => {

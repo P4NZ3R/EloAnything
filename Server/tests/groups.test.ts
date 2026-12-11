@@ -158,4 +158,24 @@ describe('groups', () => {
     await expect(createGroup(db, A, 'Second')).rejects.toThrow(/already in 1 groups/);
     await expect(join(db, B, 'NOPE1234')).rejects.toThrow(/Unknown invite code/);
   });
+
+  test('the matches needed for a group rank grow with the members', async () => {
+    const db = await setup();
+    await db.exec(`update settings set value = 2 where key = 'rank_min_matches_group'`);
+    const g = await createGroup(db, A);
+    await vote(db, A, 6);
+    const board = () => asUser(db, A, async (tx) => (await tx.query<{ matches: number; rank: number | null; min_matches: number }>(
+      `select matches, rank, min_matches from group_item_rankings where group_id = $1 and category_slug = 'films'`, [g.id])).rows);
+
+    let rows = await board();
+    expect(rows[0].min_matches).toBe(2);
+    expect(rows.every((r) => (r.rank !== null) === (r.matches >= 2))).toBe(true);
+    expect(rows.some((r) => r.rank !== null)).toBe(true);
+
+    await join(db, B, g.invite_code);
+    await join(db, C, g.invite_code);
+    rows = await board();
+    expect(rows[0].min_matches).toBe(6);
+    expect(rows.every((r) => (r.rank !== null) === (r.matches >= 6))).toBe(true);
+  });
 });

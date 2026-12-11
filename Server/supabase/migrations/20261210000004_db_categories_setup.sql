@@ -97,7 +97,7 @@ begin
     raise exception 'Unknown category %', p_category_slug;
   end if;
   if not p_more and exists (select 1 from category_setups where user_id = v_uid and category_id = v_cat
-                                                         and (done_at at time zone 'utc')::date = v_day) then
+                                                         and (done_at at time zone 'Europe/Rome')::date = v_day) then
     return null;
   end if;
   select id into v_pool from pools where category_id = v_cat and kind = 'global';

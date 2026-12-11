@@ -66,9 +66,10 @@ new items start at 1000). Games: `npm run import:games` (see Commands).
 
 - A new item always starts at **1000** (implicitly: no `pool_scores` row yet).
 - **Zero-sum invariant:** `sum(score - 1000) == 0` per pool, always (`elo_invariant_violations` must stay empty).
-  - Each match uses ONE K for both items: `K_match = round((K(a.matches) + K(b.matches)) / 2)`.
-  - Per-item K (dynamic): `< 10` matches → 48, `< 30` → 32, otherwise 16.
-  - `delta = max(1, round(K_match * (1 - E_winner)))`, winner `+delta`, loser `-delta` (integers, no drift).
+  - Every match uses ONE constant K for both items: setting `elo_k` (24).
+  - `E_winner = 1 / (1 + 10^((loser - winner) / elo_scale))`, `elo_scale` = 200 (lower = the score gap matters more).
+  - `delta = max(1, round(K * (1 - E_winner)))`, winner `+delta`, loser `-delta` (integers, no drift).
+  - After changing `elo_k` or `elo_scale` in settings, run `select public.recompute_scores();` by hand.
   - Deleting an item would break the invariant: never hard-delete scored items; deactivate instead (`active = false`).
 - ELO is computed **server-side only**, in `public.elo_apply()` (called by `vote()` and the replay). Clients cannot
   write scores (RLS). The TS copy in `src/lib/elo.ts` exists for mock mode and tests and must stay
@@ -80,21 +81,30 @@ new items start at 1000). Games: `npm run import:games` (see Commands).
 
 - Only items the user has seen (ticked in the grid or voted) are picked (`vote_seen_only`, see the grid section).
 - Item A: unranked items first (fewer than `rank_min_matches_global`), then fewest `matches`, with a small random jitter.
-- Item B: within **100 ELO** of A when possible (same ordering), else one of the 3 closest.
+- Item B (**recent form**): target = A's score + `form_shift(A)` = (A's win rate over its last `form_window` (20) global
+  matches − 50%) × 2 × `form_max_shift` (150), 0 below `form_min_matches` (5). 80% wins → +90: hot items meet
+  higher ones, cold items lower ones. B is within `match_range` (100) of the target when possible (same ordering), else
+  one of the `match_fallback` (3) closest to it. Jitter: `match_jitter`. All in settings.
 - A user is **never offered a pair they already voted** (`vote()` also refuses it; a hard reset deletes the votes).
   If A has no new opponent, the next A is tried.
 - Items in the user's `user_unseen` list are never picked.
+
+## Days
+
+The day changes at **midnight Italian time** (`Europe/Rome`, summer time included) for everything daily: duels,
+grids, coins, streaks, rank arrows, score history. SQL: `utc_today()` (old name, Italian date); TS: `siteToday()` in
+`src/lib/daily.ts`.
 
 ## Daily "which have you seen?" grid (`get_setup` / `finish_setup`, `SetupGate` + `SetupGrid`)
 
 - **Votes use only items the user has seen**: ticked in a grid (`user_seen`) or voted (any time), never "not seen"
   (`user_unseen`). Setting `vote_seen_only` = 0 brings back the old rule (every item not marked "not seen", seen first);
   the tests turn it off by default (`Server/tests/db.ts`), `setup.test.ts` turns it on.
-- On the first visit of each UTC day to a category's Vote or Daily page, if there are unanswered items (not seen, not
+- On the first visit of each day to a category's Vote or Daily page, if there are unanswered items (not seen, not
   "not seen", not voted), the grid shows up to `setup_items` (100) of them: today's daily duel items first, then the
   most global matches. Ticked = seen, the rest = not seen. An item is never offered twice; items added later show up
   the next day. `category_setups.done_at` = last grid (or "Later") of that category.
-- Coins: `coins_setup` (50) for the first grid finished each UTC day, any category (`coin_log` ref = the day).
+- Coins: `coins_setup` (50) for the first grid finished each day, any category (`coin_log` ref = the day).
   "Later" answers nothing, pays nothing; the grid comes back the next day.
 - Out of pairs ("No new pairs left" from `get_matchup`): the Vote page offers "Show me 100 more" (`get_setup(slug, true)`,
   any time, same coin rule).
@@ -107,22 +117,23 @@ new items start at 1000). Games: `npm run import:games` (see Commands).
 
 Share of rated items strictly above: S < 2%, A < 10%, B < 25%, C < 40%, D < 60%, E < 80%, F rest.
 Ties share rank (and tier). An item is rated (has rank/tier) once it has `rank_min_matches_global` (10) matches in the
-global pool, `rank_min_matches_user` (3) in a personal pool; fewer = "Not ranked yet".
+global pool, `rank_min_matches_user` (3) in a personal pool, `rank_min_matches_group` (3) × the group's current
+members in a group pool; fewer = "Not ranked yet".
 
 ## Daily duels and streaks (`get_daily` / `vote_daily` in SQL, `src/lib/daily.ts` in TS: keep in sync)
 
-- Every UTC day each category has `daily_duels_per_category` (10) shared duels, the same for everyone. The first visitor
+- Every day each category has `daily_duels_per_category` (10) shared duels, the same for everyone. The first visitor
   of the day creates them in `ensure_daily_duels()` (no scheduled job): items in `md5(day, category, item)` order,
   then sorted by global score and paired with their neighbour.
 - A duel is done once the user voted that pair (any time since the last reset); duels with a "not seen" item are
   skipped. Finishing one category's set adds a `daily_completions` row; the streak (`user_streak()`) counts
-  consecutive UTC days and stays alive until today is over.
+  consecutive days and stays alive until today is over.
 - Every vote returns `stats`: the duel's community split (since the last reset) and both items' global totals.
   The daily list only shows the split of duels the user already voted (no spoilers).
 
 ## Coins (`coin_log` in SQL, `src/lib/coins.ts` in TS: keep in sync)
 
-- Earned server-side only, by triggers: +`coins_daily` (100) for the first `daily_completions` row of a UTC day (any
+- Earned server-side only, by triggers: +`coins_daily` (100) for the first `daily_completions` row of a day (any
   category, once a day), +`coins_per_votes` (5) every `coins_votes_step` (10) votes (all categories, no cap).
 - `coin_log` is the source of truth (balance = sum); earning rows are unique per (user, reason, ref) so they are
   written once. `recompute_coins(user)` rebuilds earned coins from daily completions + votes (the guest merge does it
@@ -132,7 +143,7 @@ global pool, `rank_min_matches_user` (3) in a personal pool; fewer = "Not ranked
 
 ## Rank movement
 
-- The first vote of each UTC day in a category (trigger on `votes`) saves its global ranks in `rank_snapshots`
+- The first vote of each day in a category (trigger on `votes`) saves its global ranks in `rank_snapshots`
   (= ranks at midnight). `item_rankings.prev_rank` / `prev_day` come from the latest snapshot before today; the UI
   shows ▲n / ▼n / NEW. Snapshots older than 8 days are pruned on the way. Personal boards have no arrows.
 
@@ -140,7 +151,7 @@ global pool, `rank_min_matches_user` (3) in a personal pool; fewer = "Not ranked
 
 - Ranking rows link to it. One RPC, `item_page(id)` (security definer; group rows filtered to the caller's groups):
   global rank / tier / record, personal and group ranks, and `item_score_history` (global score at the start of each
-  UTC day, written by the same first-vote snapshot as the rank arrows; never pruned; not rewritten by a recompute).
+  day, written by the same first-vote snapshot as the rank arrows; never pruned; not rewritten by a recompute).
 
 ## Settings
 
@@ -163,7 +174,7 @@ Clients can read it, not write it. `RANK_MIN_MATCHES` in `src/lib/tiers.ts` mirr
 - `groups` + `group_members`; `create_group` / `join_group(code)` / `leave_group` / `my_groups` RPCs. Creating or
   joining needs an email account and a display name. Invite link: `/join/<code>` (8 chars).
 - Joining or leaving rebuilds the group's pools (`recompute_group`, advisory lock `group:<id>`; votes take it
-  shared in `pools_for_vote`). Limits in settings: `group_max_members`, `groups_per_user`, `rank_min_matches_group`.
+  shared in `pools_for_vote`). Limits in settings: `group_max_members`, `groups_per_user`, `rank_min_matches_group` (per member).
 - `group_item_rankings` (filter by `group_id` + `category_slug`), Ranking page tab per group (`?board=group:<id>`).
 - `vote_stats()` adds `group_picks`: fellow members' latest pick on the pair (uses `auth.uid()`).
 - **Friend profiles** (`/friend/:id`, linked from member names in a group): `friend_profile(friend, category)` (security

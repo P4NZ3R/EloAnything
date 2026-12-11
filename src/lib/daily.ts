@@ -4,19 +4,25 @@ import type { Streak } from './types';
 
 export const DAILY_DUELS = 10;
 
-/** Today's date in UTC (the daily set changes at midnight UTC), YYYY-MM-DD. */
-export const utcToday = (now = new Date()) => now.toISOString().slice(0, 10);
+/** The site's time zone: the day (daily set, grids, coins, streaks) changes at midnight Italian time. */
+export const SITE_TIME_ZONE = 'Europe/Rome';
 
-/** Milliseconds until the next daily set. */
+const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: SITE_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' });
+const clockFormat = new Intl.DateTimeFormat('en-GB', { timeZone: SITE_TIME_ZONE, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+
+/** Today's date in Italy (mirror of public.utc_today(), which despite its name uses Europe/Rome), YYYY-MM-DD. */
+export const siteToday = (now = new Date()) => dayFormat.format(now);
+
+/** Milliseconds until the next daily set (midnight in Italy). */
 export function msUntilNextDay(now = new Date()): number {
-  const next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
-  return next - now.getTime();
+  const [h, m, s] = clockFormat.format(now).split(':').map(Number);
+  return ((24 - h) * 3600 - m * 60 - s) * 1000 - now.getMilliseconds();
 }
 
 const dayNumber = (day: string) => Math.round(Date.parse(`${day}T00:00:00Z`) / 86_400_000);
 
-/** Streak from the UTC days with a completed daily set; alive while today or yesterday is done. */
-export function streakFrom(days: string[], today = utcToday()): Streak {
+/** Streak from the days with a completed daily set; alive while today or yesterday is done. */
+export function streakFrom(days: string[], today = siteToday()): Streak {
   const nums = [...new Set(days.map(dayNumber))].sort((a, b) => a - b);
   const t = dayNumber(today);
   let best = 0;

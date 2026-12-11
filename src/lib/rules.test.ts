@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MATCH_RANGE, pairKey, pickPair } from './matchmaking';
+import { formShift, MATCH_RANGE, pairKey, pickPair } from './matchmaking';
 import { tierFor } from './tiers';
 import { pickDailyPairs, streakFrom } from './daily';
 import { KIND_CASES } from './kindCases';
@@ -52,6 +52,29 @@ describe('matchmaking', () => {
       { id: 'y', score: 1500, matches: 5 },
     ])!;
     expect(pair.map((i) => i.id).sort()).toEqual(['x', 'y']);
+  });
+
+  it('shifts the target by recent form: 80% of the last 20 -> +90, too few matches -> 0', () => {
+    const results = (wins: number, total: number) => Array.from({ length: total }, (_, i) => i < wins);
+    expect(formShift(results(16, 20))).toBe(90);
+    expect(formShift(results(4, 20))).toBe(-90);
+    expect(formShift(results(10, 20))).toBe(0);
+    expect(formShift(results(4, 4))).toBe(0);
+    expect(formShift([...results(0, 30), ...results(20, 20)])).toBe(150); // only the last 20 count
+  });
+
+  it('pairs an item on a winning run with higher items, a losing run with lower ones', () => {
+    const field = [
+      { id: 'low', score: 850, matches: 40 },
+      { id: 'mid', score: 1000, matches: 40 },
+      { id: 'high', score: 1150, matches: 40 },
+    ];
+    const hot = { id: 'x', score: 1000, matches: 0, recent: Array.from({ length: 20 }, (_, i) => i < 18) };
+    const cold = { ...hot, recent: hot.recent.map((w) => !w) };
+    for (let n = 0; n < 30; n++) {
+      expect(pickPair([hot, ...field])!.map((i) => i.id).sort()).toEqual(['high', 'x']);
+      expect(pickPair([cold, ...field])!.map((i) => i.id).sort()).toEqual(['low', 'x']);
+    }
   });
 
   it('returns null with fewer than two items', () => {

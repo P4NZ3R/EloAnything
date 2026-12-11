@@ -108,7 +108,9 @@ describe('upgrade from the old schema', () => {
 
     const global = await poolScores(db, 'films', 'global');
     expect(global.size).toBe(old.rows.length);
-    for (const r of old.rows) expect(global.get(r.id)).toEqual({ score: r.score, matches: r.matches, wins: r.wins });
+    // same matches / wins; the scores follow the latest formula (a later migration replays every vote)
+    for (const r of old.rows) expect({ ...global.get(r.id), score: 0 }).toEqual({ score: 0, matches: r.matches, wins: r.wins });
+    expect(sorted(global)).toEqual(sorted(await replayInTs(db, 'films')));
     expect(sorted(await poolScores(db, 'films', 'user', U2))).toEqual(sorted(await replayInTs(db, 'films', U2)));
     expect(await violations(db)).toEqual([]);
   });

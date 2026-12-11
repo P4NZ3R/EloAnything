@@ -152,7 +152,7 @@ function DailyDuels() {
   return (
     <section className="vote daily">
       <h1 className="vote__question">Daily {category.name.toLowerCase()} duels</h1>
-      <p className="daily__sub">The same duels for everyone today · new set in {untilNext()} (midnight UTC)</p>
+      <p className="daily__sub">The same duels for everyone today · new set in {untilNext()} (midnight Italian time)</p>
 
       {daily && (
         <ol className="daily__progress" aria-label={`${voted} of ${counted} voted`}>

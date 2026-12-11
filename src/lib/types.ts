@@ -61,7 +61,7 @@ export interface VoteResult {
 
 export interface Coins {
   balance: number;
-  /** the daily-set bonus was already earned today (UTC) */
+  /** the daily-set bonus was already earned today (Italian time) */
   daily_claimed: boolean;
   /** votes until the next vote bonus */
   votes_to_bonus: number;
@@ -101,7 +101,7 @@ export interface DailyDuel {
 }
 
 export interface DailySet {
-  /** UTC day, YYYY-MM-DD */
+  /** day (Italian time), YYYY-MM-DD */
   day: string;
   duels: DailyDuel[];
   done: boolean;
@@ -143,7 +143,7 @@ export interface ItemPage extends ItemInfo {
   /** null when you have not voted on it */
   mine: BoardStats | null;
   groups: (BoardStats & { group_id: string; name: string })[];
-  /** global score at the start of each UTC day (from the daily snapshot) */
+  /** global score at the start of each day (Italian time) (from the daily snapshot) */
   history: { day: string; score: number; matches: number }[];
 }
 
@@ -209,7 +209,7 @@ export interface Api {
   vote(matchupId: string, winnerId: string): Promise<VoteResult>;
   getLeaderboard(categorySlug: string, board?: Board): Promise<RankedItem[]>;
 
-  /** Today's shared duels (same for everyone, new set at midnight UTC). */
+  /** Today's shared duels (same for everyone, new set at midnight Italian time). */
   getDaily(categorySlug: string): Promise<DailySet>;
   voteDaily(categorySlug: string, slot: number, winnerId: string): Promise<{ vote: VoteResult; daily: DailySet }>;
   getStreak(): Promise<Streak>;

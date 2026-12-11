@@ -5,7 +5,7 @@ export const COINS_PER_VOTES = 5;
 export const COINS_VOTES_STEP = 10;
 export const COINS_SETUP = 50;
 
-/** Coins earned with this many votes (all categories), UTC days with a completed daily set and finished grids. */
+/** Coins earned with this many votes (all categories), days with a completed daily set and finished grids. */
 export function coinsEarned(votes: number, dailyDays: number, setups = 0): number {
   return dailyDays * COINS_DAILY + Math.floor(votes / COINS_VOTES_STEP) * COINS_PER_VOTES + setups * COINS_SETUP;
 }

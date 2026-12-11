@@ -16,7 +16,7 @@ export interface GateState {
 }
 
 /**
- * The daily "which have you seen?" grid in front of the Vote and Daily pages: shown on the first visit of the UTC
+ * The daily "which have you seen?" grid in front of the Vote and Daily pages: shown on the first visit of the
  * day while there are unanswered items. review = the Account page's "Review what you've seen".
  */
 export function SetupGate({
