@@ -67,3 +67,36 @@ test('clients cannot run a reset', async () => {
   const db = await setup();
   await expect(asUser(db, U, (tx) => tx.query(`select reset_scores('films')`))).rejects.toThrow();
 });
+
+test('fresh start script (Server/manual/fresh_start.sql): all play data gone, accounts / groups / items kept', async () => {
+  const { readFileSync } = await import('node:fs');
+  const db = await setup();
+  await db.exec(`insert into profiles (user_id, display_name) values ('${U}', 'Ann')`);
+  const g = await asUser(db, U, async (tx) => (await tx.query<{ g: { id: string } }>(`select create_group('Crew') as g`)).rows[0].g);
+  await vote(db, U, 'films', 12);
+  await vote(db, G, 'series', 3);
+  await asUser(db, U, (tx) => tx.query(`select get_daily('films')`));
+  expect((await coins(db, U)).balance).toBeGreaterThan(0);
+
+  await db.exec(readFileSync(new URL('../manual/fresh_start.sql', import.meta.url), 'utf8'));
+
+  for (const t of ['votes', 'matchups', 'pool_scores', 'rank_snapshots', 'rank_snapshot_days', 'item_score_history',
+    'daily_duels', 'daily_completions', 'coin_log', 'vote_offsets', 'user_seen', 'user_unseen', 'category_setups', 'score_resets']) {
+    expect(await count(db, `select 1 from ${t}`), t).toBe(0);
+  }
+  expect(await coins(db, U)).toMatchObject({ balance: 0, votes: 0 });
+  expect(await count(db, `select 1 from items`)).toBe(16);
+  expect(await count(db, `select 1 from profiles`)).toBe(1);
+  expect(await count(db, `select 1 from group_members where group_id = '${g.id}'`)).toBe(1);
+  expect(await count(db, `select 1 from item_rankings where score <> 1000`)).toBe(0);
+  // voting works again from scratch
+  await vote(db, U, 'films', 2);
+  expect(await count(db, `select 1 from votes`)).toBe(2);
+});
+
+test('fresh start script also runs on the live schema of today (before the coins / grid migrations)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const db = await createDb({ until: '20261209000010_stricter_item_requests.sql' });
+  await db.exec(readFileSync(new URL('../manual/fresh_start.sql', import.meta.url), 'utf8'));
+  expect(await count(db, `select 1 from votes`)).toBe(0);
+});

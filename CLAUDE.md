@@ -59,6 +59,9 @@ new items start at 1000). Games: `npm run import:games` (see Commands).
   Voted items become `user_seen`; each voter's deleted votes go to `vote_offsets` so the "every 10 votes" coins go
   on from the same count (`votes_ever()`). Coins, streaks and daily completions are kept; pairs can be voted again.
   Never schedule it. recompute/reset/elo_apply are not callable by clients.
+- `Server/manual/fresh_start.sql`: **wipes all play data** of every category (votes, scores, coins, streaks, seen
+  answers, grids...), keeps accounts, groups, items and settings. Run by hand in the SQL editor only; tested in
+  `reset.test.ts`.
 - Matchmaking and `item_rankings` use the global pool. `my_item_rankings` (same columns) is the signed-in user's
   own pool (Ranking page: Everyone / Mine, `?board=mine`); it hides "not seen" items that have no personal matches.
 
