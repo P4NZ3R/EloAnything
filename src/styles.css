@@ -8,6 +8,8 @@
   --up: #3ddc84;
   --down: #ff5c6c;
   --radius: 14px;
+  /* Netlify's "Powered by Netlify" badge (fixed, bottom right, ~63px tall) on the live site: keep controls above it */
+  --badge-space: 64px;
   color-scheme: dark;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   background: var(--bg);
@@ -195,6 +197,7 @@ main { flex: 1; }
 
 .ranking__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .row {
+  position: relative; /* keeps each row's full-row link inside its row */
   display: grid;
   grid-template-columns: 2.2em 40px minmax(0, 1fr) auto auto;
   align-items: center;
@@ -221,7 +224,7 @@ main { flex: 1; }
 }
 
 /* ---------- footer ---------- */
-.footer { color: var(--muted); font-size: 0.75rem; text-align: center; padding: 24px 0 16px; }
+.footer { color: var(--muted); font-size: 0.75rem; text-align: center; padding: 24px 0 calc(16px + var(--badge-space)); }
 
 @keyframes fade-in { from { opacity: 0; transform: translateY(6px); } }
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
@@ -511,7 +514,7 @@ main { flex: 1; }
 @media (max-width: 480px) { .coins { margin-left: 2px; font-size: 0.75rem; } .coins--big { font-size: 1.2rem; } }
 
 /* ---------- setup grid ("which have you seen?") ---------- */
-.setup { padding: 8px 0 96px; }
+.setup { padding: 8px 0 calc(96px + var(--badge-space)); }
 .setup h1 { font-size: clamp(1.3rem, 4vw, 1.8rem); letter-spacing: -0.02em; margin-bottom: 6px; }
 .setup__tools { display: flex; align-items: center; gap: 8px; margin: 12px 0; }
 .setup__count { margin-left: auto; color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
@@ -528,7 +531,7 @@ main { flex: 1; }
   background: var(--accent); color: var(--bg); font-weight: 800; display: grid; place-items: center;
 }
 .setup__bar {
-  position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 16px calc(10px + var(--badge-space) + env(safe-area-inset-bottom));
   background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px);
   display: flex; flex-direction: column; align-items: center; gap: 6px; border-top: 1px solid var(--surface-2);
 }
