@@ -104,14 +104,14 @@ grids, coins, streaks, rank arrows, score history. SQL: `utc_today()` (old name,
   (`user_unseen`). Setting `vote_seen_only` = 0 brings back the old rule (every item not marked "not seen", seen first);
   the tests turn it off by default (`Server/tests/db.ts`), `setup.test.ts` turns it on.
 - On the first visit of each day to a category's Vote or Daily page, if there are unanswered items (not seen, not
-  "not seen", not voted), the grid shows up to `setup_items` (100) of them: today's daily duel items first, then the
+  "not seen", not voted), the grid shows up to `setup_items` (50) of them: today's daily duel items first, then the
   most global matches. Ticked = seen, the rest = not seen. An item is never offered twice; items added later show up
   the next day. `category_setups.done_at` = last grid (or "Later") of that category.
 - Coins: `coins_setup` (50) for the first grid finished each day, any category (`coin_log` ref = the day).
   "Later" answers nothing, pays nothing; the grid comes back the next day.
-- Out of pairs ("No new pairs left" from `get_matchup`): the Vote page offers "Show me 100 more" (`get_setup(slug, true)`,
+- Out of pairs ("No new pairs left" from `get_matchup`): the Vote page offers "Show me more" (`get_setup(slug, true)`,
   any time, same coin rule).
-- "Review what you've seen" (Account page, `/vote/<slug>?review`): `review_setup()` reopens the grid with the current
+- "Review what you've seen" (Account page, `/vote/<slug>?review`): `review_setup()` reopens the grid with **every item, sorted by name, with a search box** and the current
   answers pre-ticked (seen, or voted and not "not seen"); `finish_setup(..., p_review => true)` applies changes both ways,
   no coins, `done_at` unchanged.
 - Guests with 20+ votes see a "add your email" nudge on the Vote page (`coin_state().guest` / `votes`).

@@ -149,6 +149,12 @@ describe('daily "which have you seen?" grid', () => {
     await expect(asUser(db, U, (tx) => tx.query(`select get_setup('games')`))).rejects.toThrow(/Unknown category/);
   });
 
+  test('the daily grid shows 50 items by default', async () => {
+    expect((await db.query<{ v: number }>("select value as v from settings where key = 'setup_items'")).rows[0].v).toBe(6); // set by this file
+    const fresh = await createDb();
+    expect((await fresh.query<{ v: number }>("select value as v from settings where key = 'setup_items'")).rows[0].v).toBe(50);
+  });
+
   test('review: current answers pre-ticked, changes both ways, no coins, keeps the "new items" date', async () => {
     const shown = ids(await getSetup(db, U));
     await finish(db, U, shown, shown.slice(0, 2)); // 2 seen, 4 not seen
@@ -158,10 +164,12 @@ describe('daily "which have you seen?" grid', () => {
 
     const review = () =>
       asUser(db, U, async (tx) =>
-        (await tx.query<{ r: { mode: string; items: { id: string; seen: boolean }[] } }>(`select review_setup('films') as r`)).rows[0].r);
+        (await tx.query<{ r: { mode: string; items: { id: string; title: string; seen: boolean }[] } }>(`select review_setup('films') as r`)).rows[0].r);
     const r = await review();
     expect(r.mode).toBe('review');
-    expect(r.items).toHaveLength(6);
+    // every film, sorted by title (the page adds a search box)
+    expect(r.items).toHaveLength(20);
+    expect(r.items.map((i) => i.title)).toEqual([...r.items.map((i) => i.title)].sort());
     const ticked = r.items.filter((i) => i.seen).map((i) => i.id);
     expect(new Set(ticked)).toEqual(new Set([shown[0], shown[1], ...m.items.map((i) => i.id)]));
 

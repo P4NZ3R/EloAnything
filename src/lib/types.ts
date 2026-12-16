@@ -77,7 +77,7 @@ export interface Coins {
   setup_claimed: boolean;
 }
 
-/** The "which have you seen?" grid: the daily one (up to 100 unanswered items) or a review of the answers. */
+/** The "which have you seen?" grid: the daily one (up to 50 unanswered items) or a review of the answers. */
 export interface Setup {
   mode: 'daily' | 'review';
   /** seen: pre-ticked (review only) */
@@ -199,7 +199,7 @@ export interface Api {
   readonly mode: 'supabase' | 'mock';
   /** Visible categories (public.categories), read once at start-up. */
   listCategories(): Promise<Category[]>;
-  /** Today's grid in this category; null = done today or nothing left. more = "Show me 100 more" (any time). */
+  /** Today's grid in this category; null = done today or nothing left. more = "Show me more" (any time). */
   getSetup(categorySlug: string, more?: boolean): Promise<Setup | null>;
   /** Answer of the grid: seen = ticked items, shown = all items it showed (the rest become not seen). */
   finishSetup(categorySlug: string, shown: string[], seen: string[], review?: boolean): Promise<Coins>;

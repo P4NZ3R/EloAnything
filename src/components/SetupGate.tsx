@@ -7,7 +7,7 @@ import { useCoins } from './CoinBadge';
 import { SetupGrid } from './SetupGrid';
 
 export interface GateState {
-  /** "Show me 100 more": opens the grid with the next unanswered items */
+  /** "Show me more": opens the grid with the next unanswered items */
   more: () => void;
   /** true once "more" found nothing left to answer */
   noMore: boolean;

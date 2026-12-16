@@ -11,6 +11,8 @@ import { CATEGORIES } from './categories';
 import { announceCoins } from './events';
 
 const STORAGE_KEY = 'eloanything.mock.v5';
+/** Items in the daily "which have you seen?" grid (setting setup_items on the server). */
+const SETUP_ITEMS = 50;
 
 interface SeedItem {
   external_id: string;
@@ -281,7 +283,7 @@ export function createMockApi(): Api {
             b.score - a.score ||
             a.title.localeCompare(b.title),
         )
-        .slice(0, 100)
+        .slice(0, SETUP_ITEMS)
         .map(toItem);
       return offered.length ? { mode: 'daily', items: offered } : null;
     },
@@ -292,9 +294,7 @@ export function createMockApi(): Api {
       const votedIds = votedItems(state);
       const items = (state.items[categorySlug] ?? [])
         .slice()
-        .sort((a, b) => b.matches - a.matches || b.score - a.score || a.title.localeCompare(b.title))
-        .filter((i, pos) => pos < 100 || seen.has(i.id) || state.unseen.includes(i.id))
-        .slice(0, 300)
+        .sort((a, b) => a.title.toLowerCase().localeCompare(b.title.toLowerCase())) // every item, by name
         .map((i) => ({ ...toItem(i), seen: seen.has(i.id) || (votedIds.has(i.id) && !state.unseen.includes(i.id)) }));
       return { mode: 'review', items };
     },

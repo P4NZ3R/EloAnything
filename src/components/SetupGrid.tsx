@@ -6,6 +6,9 @@ import { Poster } from './Poster';
 
 const FEW = 10;
 
+/** Lower case without accents, for the search box. */
+const fold = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
 interface Props {
   category: Category;
   setup: Setup;
@@ -22,6 +25,9 @@ export function SetupGrid({ category, setup, reward, onDone }: Props) {
   const word = category.seenWord;
   const name = lowerName(category);
   const review = setup.mode === 'review';
+  const [query, setQuery] = useState('');
+  const q = fold(query.trim());
+  const visible = q ? setup.items.filter((i) => fold(i.title).includes(q)) : setup.items;
 
   const toggle = (id: string) =>
     setPicked((p) => {
@@ -54,17 +60,34 @@ export function SetupGrid({ category, setup, reward, onDone }: Props) {
       </p>
 
       <div className="setup__tools">
-        <button type="button" className="ghost" onClick={() => setPicked(new Set(setup.items.map((i) => i.id)))}>
+        {/* with a search, these act on the matching items only */}
+        <button type="button" className="ghost" onClick={() => setPicked((p) => new Set([...p, ...visible.map((i) => i.id)]))}>
           Select all
         </button>
-        <button type="button" className="ghost" onClick={() => setPicked(new Set())}>
+        <button
+          type="button"
+          className="ghost"
+          onClick={() => setPicked((p) => new Set([...p].filter((id) => !visible.some((i) => i.id === id))))}
+        >
           Clear
         </button>
         <span className="setup__count">{picked.size} selected</span>
       </div>
 
+      {review && (
+        <input
+          className="search"
+          type="search"
+          placeholder={`Search ${setup.items.length} ${name}…`}
+          aria-label={`Search ${name}`}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      )}
+      {visible.length === 0 && <p className="notice">No {name} match “{query.trim()}”.</p>}
+
       <ul className="setup__grid">
-        {setup.items.map((item) => {
+        {visible.map((item) => {
           const on = picked.has(item.id);
           return (
             <li key={item.id}>

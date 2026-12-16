@@ -82,7 +82,7 @@ function OutOfPairs({ category, gate }: { category: Category; gate: GateState })
         <>
           <p className="form-note">Mark more {name} you’ve {category.seenWord} to get new duels.</p>
           <button type="button" className="button" onClick={gate.more}>
-            Show me 100 more
+            Show me more
           </button>
         </>
       )}
